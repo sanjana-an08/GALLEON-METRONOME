@@ -361,14 +361,33 @@
         p.currentBpm = GM.utils.ballastRatioToBpm(p.weightRatio, p.bpmMin, p.bpmMax);
         const diffBpm = Math.abs(p.currentBpm - p.targetBpm);
         const wasSynced = p.isSynced;
-        p.isSynced = diffBpm <= PC.BPM_TOLERANCE;
+
+        // Calm hold-to-sync stability window with hysteresis (no flickering or sudden snaps!)
+        p.syncHold = p.syncHold || 0;
+        const withinLock = wasSynced
+          ? diffBpm <= PC.RELEASE_HYSTERESIS
+          : diffBpm <= PC.BPM_TOLERANCE;
+
+        if (withinLock) {
+          p.syncHold = Math.min(PC.SYNC_HOLD_SECONDS, p.syncHold + dt);
+          if (p.syncHold >= PC.SYNC_HOLD_SECONDS) {
+            p.isSynced = true;
+          }
+        } else {
+          p.syncHold = Math.max(0, p.syncHold - dt * 1.8);
+          if (p.syncHold <= 0.05) {
+            p.isSynced = false;
+          }
+        }
         if (p.isSynced) syncedCount++;
 
-        // Advance pendulum phase at its live BPM (smoothly locks to ship metronome when synced!)
+        // Advance pendulum phase at its live BPM (gentle gradual phase alignment when synced!)
         if (p.isSynced) {
           const targetPhase = this.metronome.beatFloat + p.phaseOffset;
           const phaseErr = targetPhase - p.phaseAccum;
-          p.phaseAccum += (p.currentBpm / 60) * dt + phaseErr * Math.min(1, dt * 3.5);
+          // Wrap correction lightly so there's never a sudden backward jump
+          const gentlePull = GM.utils.clamp(phaseErr, -0.5, 0.5) * Math.min(1, dt * PC.PHASE_LOCK_RATE);
+          p.phaseAccum += (p.currentBpm / 60) * dt + gentlePull;
         } else {
           p.phaseAccum += (p.currentBpm / 60) * dt;
         }
@@ -380,24 +399,26 @@
         p.bobX = p.pivotX + Math.sin(angle) * effectiveLength;
         p.bobY = p.pivotY + Math.cos(angle) * effectiveLength;
 
-        // Mechanical brass ratchet notch clicks & sparks while moving
+        // Smoothly paced mechanical brass ratchet clicks while sliding
+        p.ratchetCooldown = Math.max(0, (p.ratchetCooldown || 0) - dt);
         const notch = Math.round(p.weightRatio * 10);
         if (notch !== p.lastRatchetNotch) {
           p.lastRatchetNotch = notch;
-          if (this.state === GM.CONFIG.STATES.PLAYING) {
+          if (this.state === GM.CONFIG.STATES.PLAYING && p.ratchetCooldown <= 0) {
+            p.ratchetCooldown = PC.RATCHET_COOLDOWN;
             this.audio.playRatchet(p.weightRatio);
-            this.particles.spawnBurst(p.bobX, p.bobY, 4, {
+            this.particles.spawnBurst(p.bobX, p.bobY, 3, {
               color: "#f8dc93",
-              minSpeed: 28,
-              maxSpeed: 90,
-              life: 0.3,
-              minSize: 1.5,
-              maxSize: 3,
+              minSpeed: 24,
+              maxSpeed: 76,
+              life: 0.28,
+              minSize: 1.4,
+              maxSize: 2.6,
             });
           }
         }
 
-        // First-time reward when ballast weight locks into the required ship tempo!
+        // Gentle calm celebration when rig settles into stable sync
         if (this.state === GM.CONFIG.STATES.PLAYING && p.isSynced && !wasSynced) {
           this._registerActivation();
           this.audio.playTunedChime();
@@ -418,17 +439,27 @@
         this.relicsCollected >= this.level.relics.length &&
         this.rigsSynced >= this.level.pendulums.length;
 
-      // Update moving rigging platforms & conveyor lanes coupled directly to their ballast rig's live BPM
+      // Update moving rigging platforms & smooth proportional conveyor lanes
+      const beltEase = dt > 0 ? 1 - Math.exp(-PC.CONVEYOR_EASE * dt) : 1;
       for (const plat of this.level.platforms) {
         if (plat.kind === "conveyor") {
           const rig = rigById[plat.rigId];
-          if (rig && rig.isSynced) {
-            plat.beltSpeed = 128; // smooth forward carry to Target Platform!
-          } else if (rig && rig.currentBpm > rig.targetBpm) {
-            plat.beltSpeed = 230; // erratic fast belt!
-          } else {
-            plat.beltSpeed = -42; // stalled / creeping backward!
+          let targetSpeed = 118;
+          if (rig) {
+            // Smooth continuous monotonic mapping — NO sudden jumps or reversals!
+            // 58 BPM -> ~20 px/s gentle drift, 84 BPM -> 118 px/s steady cadence, 128 BPM -> ~168 px/s
+            const bpm = rig.currentBpm;
+            const req = rig.targetBpm;
+            if (bpm <= req) {
+              const t = GM.utils.clamp((bpm - rig.bpmMin) / Math.max(1, req - rig.bpmMin), 0, 1);
+              targetSpeed = GM.utils.lerp(20, 118, t);
+            } else {
+              const t = GM.utils.clamp((bpm - req) / Math.max(1, rig.bpmMax - req), 0, 1);
+              targetSpeed = GM.utils.lerp(118, 168, t);
+            }
           }
+          plat.targetBeltSpeed = targetSpeed;
+          plat.beltSpeed = GM.utils.lerp(plat.beltSpeed, targetSpeed, beltEase);
           plat.beltOffset = (plat.beltOffset + plat.beltSpeed * dt) % 36;
           plat.dx = plat.beltSpeed * dt;
           plat.dy = 0;

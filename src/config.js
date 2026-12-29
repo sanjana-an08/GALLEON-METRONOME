@@ -50,7 +50,12 @@
       WHEEL_STEP: 0.065,
       SPRING_SPEED: 14, // smooth damped glide toward targetRatio
       SNAP_TOLERANCE: 0.026, // gentle magnetic detent onto target BPM notch
-      BPM_TOLERANCE: 6, // +/- BPM window considered IN SYNC with required tempo
+      BPM_TOLERANCE: 6, // +/- BPM window considered aligned with required tempo
+      RELEASE_HYSTERESIS: 9.5, // slightly wider exit window to prevent flicker
+      SYNC_HOLD_SECONDS: 0.38, // brief calm hold to lock synchronization smoothly
+      PHASE_LOCK_RATE: 1.4, // gentle gradual phase lock (no sudden snap)
+      RATCHET_COOLDOWN: 0.065, // smooth oiled track sound pacing
+      CONVEYOR_EASE: 5.5, // smooth velocity ramping for conveyor belt
       GRAB_RADIUS: 44, // forgiving pointer hit radius on weight
       ROD_GRAB_DIST: 26, // hit distance along pendulum rod track
       FOCUS_MAX_DIST: 760, // generous distance for keyboard Q/E auto-targeting

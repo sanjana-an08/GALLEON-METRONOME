@@ -975,16 +975,46 @@
             ctx.restore();
           }
 
-          // Clear beginner status label directly under the belt
+          // Clear beginner status label & live cadence comparison bar directly under the belt
           ctx.font = "700 10.5px 'Trebuchet MS', sans-serif";
           ctx.textAlign = "center";
           ctx.fillStyle = accent;
+          const holdPct = rig ? Math.round(GM.utils.clamp((rig.syncHold || 0) / GM.CONFIG.PENDULUM.SYNC_HOLD_SECONDS, 0, 1) * 100) : 100;
           const label = synced
-            ? "CONVEYOR SYNCED ›››"
-            : tooFast
-              ? "TOO FAST · LOWER WEIGHT"
-              : "‹‹ STALLED · SYNC PENDULUM TO 84 BPM";
+            ? "CADENCE MATCHED · 84 BPM ›››"
+            : holdPct > 5
+              ? `STABILIZING… ${holdPct}%`
+              : tooFast
+                ? "SLIGHTLY FAST · SLIDE WEIGHT DOWN"
+                : "SLIGHTLY SLOW · SLIDE WEIGHT UP";
           ctx.fillText(label, p.x + p.w * 0.5, p.y + p.h + 18);
+
+          // Compact twin cadence pulse indicators (Target vs Pendulum) directly beneath label
+          if (rig) {
+            const barY = p.y + p.h + 31;
+            const targetBeat = Math.abs(Math.sin(Math.PI * metro.beatFloat * 0.5));
+            const rigBeat = Math.abs(Math.sin(Math.PI * rig.phaseAccum * 0.5));
+            ctx.fillStyle = "rgba(5, 18, 28, 0.72)";
+            this._roundRect(ctx, p.x + p.w * 0.5 - 92, barY - 8, 184, 16, 8);
+            ctx.fill();
+
+            ctx.font = "700 8.5px 'Trebuchet MS', sans-serif";
+            ctx.textAlign = "right";
+            ctx.fillStyle = "#ffe29c";
+            ctx.fillText("PLATFORM", p.x + p.w * 0.5 - 26, barY + 3);
+            ctx.fillStyle = `rgba(248, 220, 147, ${0.35 + targetBeat * 0.65})`;
+            ctx.beginPath();
+            ctx.arc(p.x + p.w * 0.5 - 12, barY, 4 + targetBeat * 2.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = synced ? `rgba(99, 230, 211, ${0.45 + rigBeat * 0.55})` : `rgba(245, 194, 91, ${0.35 + rigBeat * 0.65})`;
+            ctx.beginPath();
+            ctx.arc(p.x + p.w * 0.5 + 12, barY, 4 + rigBeat * 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.textAlign = "left";
+            ctx.fillStyle = synced ? "#63e6d3" : accent;
+            ctx.fillText("WEIGHT", p.x + p.w * 0.5 + 26, barY + 3);
+          }
           ctx.restore();
           continue;
         }
@@ -1535,6 +1565,21 @@
         // Sliding spiked brass ballast counterweight
         ctx.translate(p.bobX, p.bobY);
 
+        // Smooth clockwise stability fill ring while holding target tempo
+        const holdFrac = GM.utils.clamp((p.syncHold || 0) / PC.SYNC_HOLD_SECONDS, 0, 1);
+        if (holdFrac > 0.02 && !isSynced) {
+          ctx.strokeStyle = "#63e6d3";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(
+            0,
+            0,
+            p.radius + 14,
+            -Math.PI * 0.5,
+            -Math.PI * 0.5 + Math.PI * 2 * holdFrac
+          );
+          ctx.stroke();
+        }
         if (active || isSynced) {
           ctx.strokeStyle = p.isDragging ? "#fff5be" : stateColor;
           ctx.lineWidth = p.isDragging ? 3 : 2;
