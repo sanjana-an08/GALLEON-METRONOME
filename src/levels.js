@@ -95,15 +95,46 @@
       ];
 
       const props = [
-        { type: "cannon", x: 180, y: 580, flip: false },
+        // Background rigging ropes & masts
+        { type: "mast", x: 310, y: 580, height: 520, sail: true },
+        { type: "mast", x: 1480, y: 760, height: 680, sail: true },
+        { type: "mast", x: 2620, y: 760, height: 650, sail: false },
+        { type: "ropeSpan", x1: 310, y1: 180, x2: 720, y2: 530, sag: 42, kind: "hemp" },
+        { type: "ropeSpan", x1: 310, y1: 230, x2: 1120, y2: 260, sag: 65, kind: "hemp" },
+        { type: "ropeSpan", x1: 1480, y1: 150, x2: 1995, y2: 390, sag: 48, kind: "hemp" },
+        { type: "ropeSpan", x1: 1480, y1: 210, x2: 2620, y2: 220, sag: 78, kind: "hemp" },
+        { type: "ropeSpan", x1: 2620, y1: 170, x2: 3175, y2: 325, sag: 52, kind: "hemp" },
+
+        // Wooden deck railings with sagging ropes
+        { type: "railing", x: 20, y: 580, w: 140, style: "wood" },
+        { type: "railing", x: 280, y: 580, w: 150, style: "wood" },
+        { type: "railing", x: 1895, y: 460, w: 80, style: "wood" },
+        { type: "railing", x: 3030, y: 450, w: 95, style: "wood" },
+
+        // Deck metallic mechanisms & pulleys
+        { type: "shipWheel", x: 410, y: 580, r: 42 },
+        { type: "pulley", x: 855, y: 120, length: 240 },
+        { type: "pulley", x: 1620, y: 90, length: 190 },
+        { type: "porthole", x: 1090, y: 590, r: 22 },
+        { type: "porthole", x: 1200, y: 590, r: 22 },
+        { type: "porthole", x: 1995, y: 535, r: 24 },
+        { type: "porthole", x: 2320, y: 615, r: 22 },
+        { type: "porthole", x: 3175, y: 530, r: 26 },
+
+        // Cannons, barrels, anchors & lanterns
+        { type: "cannon", x: 195, y: 580, flip: false },
         { type: "barrel", x: 360, y: 580 },
-        { type: "lantern", x: 630, y: 340, length: 90 },
+        { type: "coral", x: 420, y: 580, color: "#4ed9c2" },
+        { type: "lantern", x: 630, y: 245, length: 110, style: "brass" },
+        { type: "anchor", x: 745, y: 540, tilt: -0.25 },
         { type: "cannon", x: 1195, y: 520, flip: true },
-        { type: "lantern", x: 1575, y: 265, length: 85 },
+        { type: "coral", x: 1018, y: 520, color: "#e88a6d" },
+        { type: "lantern", x: 1575, y: 205, length: 98, style: "brass" },
         { type: "barrel", x: 1920, y: 460 },
-        { type: "lantern", x: 2240, y: 230, length: 78 },
-        { type: "barrel", x: 3035, y: 450 },
-        { type: "lantern", x: 3175, y: 205, length: 88 },
+        { type: "lantern", x: 2240, y: 175, length: 95, style: "brass" },
+        { type: "coral", x: 2455, y: 540, color: "#58e0c9" },
+        { type: "barrel", x: 3045, y: 450 },
+        { type: "lantern", x: 3255, y: 190, length: 105, style: "brass" },
       ];
 
       return {
@@ -117,17 +148,23 @@
         worldHeight: 760,
         waterLineY: 722,
         spawn: { x: 96, y: 520 },
-        goal: { x: 3175, y: 450, w: 72, h: 98, open: false },
+        goal: { x: 3175, y: 450, w: 76, h: 106, open: false, style: "divingBell" },
         theme: {
-          skyTop: "#051929",
-          skyMid: "#0b354a",
-          skyBot: "#04121d",
-          rayColor: "rgba(99, 230, 211, 0.08)",
+          skyTop: "#093347",
+          skyMid: "#0d4a5e",
+          skyBot: "#031520",
+          rayColor: "rgba(122, 245, 232, 0.13)",
           tintAccent: "#63e6d3",
           brassGlow: "#f5ca72",
-          waterColor: "rgba(8, 36, 52, 0.78)",
-          waterRim: "rgba(99, 230, 211, 0.55)",
-          fogColor: "rgba(6, 26, 39, 0.36)",
+          waterColor: "rgba(6, 46, 62, 0.8)",
+          waterRim: "rgba(122, 245, 232, 0.68)",
+          fogColor: "rgba(4, 24, 34, 0.34)",
+          deckStyle: "oak",
+          ambientKind: "fish",
+          ridgeColor: "rgba(5, 28, 39, 0.62)",
+          hullRibColor: "rgba(38, 25, 16, 0.42)",
+          particleColor: "rgba(162, 250, 242, 0.55)",
+          lanternGlow: "rgba(255, 224, 138, 0.46)",
         },
         platforms,
         steamVents,
@@ -269,14 +306,50 @@
       ];
 
       const props = [
+        // Heavy engine-room iron chains, tension cables & conduit spans
+        { type: "boilerSilo", x: 240, y: 580, w: 92, h: 250 },
+        { type: "boilerSilo", x: 1380, y: 550, w: 100, h: 270 },
+        { type: "boilerSilo", x: 2150, y: 480, w: 88, h: 240 },
+        { type: "boilerSilo", x: 3420, y: 390, w: 108, h: 240 },
+
+        { type: "ropeSpan", x1: 80, y1: 110, x2: 560, y2: 240, sag: 46, kind: "chain" },
+        { type: "ropeSpan", x1: 590, y1: 165, x2: 1248, y2: 145, sag: 64, kind: "cable" },
+        { type: "ropeSpan", x1: 1410, y1: 135, x2: 1960, y2: 195, sag: 56, kind: "chain" },
+        { type: "ropeSpan", x1: 2180, y1: 120, x2: 2845, y2: 155, sag: 60, kind: "cable" },
+        { type: "ropeSpan", x1: 2920, y1: 130, x2: 3525, y2: 180, sag: 48, kind: "chain" },
+
+        // Heavy riveted iron railings
+        { type: "railing", x: 18, y: 580, w: 140, style: "iron" },
+        { type: "railing", x: 425, y: 560, w: 105, style: "iron" },
+        { type: "railing", x: 2090, y: 480, w: 145, style: "iron" },
+        { type: "railing", x: 3395, y: 390, w: 92, style: "iron" },
+
+        // Metallic clockwork mechanisms: brass pressure gauges, pipes & spinning gears
+        { type: "pipeCluster", x: 50, y: 635, w: 260 },
+        { type: "pipeCluster", x: 1580, y: 575, w: 380 },
+        { type: "pipeCluster", x: 2520, y: 485, w: 180 },
+        { type: "pipeCluster", x: 3420, y: 455, w: 210 },
+
+        { type: "gauge", x: 195, y: 515, r: 22 },
+        { type: "gauge", x: 1320, y: 485, r: 24 },
+        { type: "gauge", x: 2190, y: 415, r: 22 },
+        { type: "gauge", x: 3005, y: 365, r: 22 },
+
+        { type: "mechGear", x: 455, y: 625, r: 44, teeth: 10, dir: 1 },
+        { type: "mechGear", x: 530, y: 645, r: 28, teeth: 8, dir: -1 },
+        { type: "mechGear", x: 1245, y: 630, r: 52, teeth: 12, dir: -1 },
+        { type: "mechGear", x: 1765, y: 605, r: 58, teeth: 14, dir: 1 },
+        { type: "mechGear", x: 2600, y: 515, r: 42, teeth: 10, dir: -1 },
+        { type: "mechGear", x: 3525, y: 495, r: 62, teeth: 14, dir: 1 },
+
         { type: "cannon", x: 120, y: 580, flip: false },
-        { type: "lantern", x: 470, y: 340, length: 82 },
+        { type: "lantern", x: 470, y: 205, length: 95, style: "core" },
         { type: "barrel", x: 1370, y: 550 },
-        { type: "lantern", x: 1768, y: 120, length: 88 },
+        { type: "lantern", x: 1768, y: 92, length: 92, style: "core" },
         { type: "barrel", x: 2135, y: 480 },
-        { type: "lantern", x: 2540, y: 155, length: 78 },
-        { type: "barrel", x: 3415, y: 390 },
-        { type: "lantern", x: 3525, y: 140, length: 88 },
+        { type: "lantern", x: 2540, y: 118, length: 88, style: "core" },
+        { type: "anchor", x: 2990, y: 430, tilt: 0.22 },
+        { type: "lantern", x: 3440, y: 112, length: 94, style: "core" },
       ];
 
       return {
@@ -290,17 +363,23 @@
         worldHeight: 800,
         waterLineY: 742,
         spawn: { x: 78, y: 520 },
-        goal: { x: 3525, y: 390, w: 72, h: 98, open: false },
+        goal: { x: 3525, y: 390, w: 78, h: 110, open: false, style: "chronometerAltar" },
         theme: {
-          skyTop: "#130d1e",
-          skyMid: "#1e273c",
-          skyBot: "#080912",
-          rayColor: "rgba(245, 180, 92, 0.08)",
+          skyTop: "#150a22",
+          skyMid: "#2c172e",
+          skyBot: "#08060f",
+          rayColor: "rgba(248, 152, 72, 0.12)",
           tintAccent: "#f5a642",
           brassGlow: "#ffe29c",
-          waterColor: "rgba(22, 16, 36, 0.8)",
-          waterRim: "rgba(245, 166, 66, 0.56)",
-          fogColor: "rgba(18, 12, 28, 0.36)",
+          waterColor: "rgba(38, 14, 34, 0.84)",
+          waterRim: "rgba(245, 134, 66, 0.72)",
+          fogColor: "rgba(20, 8, 22, 0.4)",
+          deckStyle: "ironwood",
+          ambientKind: "embers",
+          ridgeColor: "rgba(18, 9, 26, 0.74)",
+          hullRibColor: "rgba(42, 22, 16, 0.56)",
+          particleColor: "rgba(255, 190, 108, 0.7)",
+          lanternGlow: "rgba(255, 138, 76, 0.48)",
         },
         platforms,
         steamVents,
