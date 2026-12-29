@@ -17,8 +17,11 @@
     }
 
     setBpm(bpm) {
+      const prevFloat = Number.isFinite(this.beatFloat) ? this.beatFloat : 0;
       this.bpm = bpm;
       this.beatDuration = 60 / bpm;
+      // Preserve continuous beat phase when shifting BPM dynamically mid-level!
+      this.totalTime = prevFloat * this.beatDuration;
     }
 
     reset() {

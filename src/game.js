@@ -39,6 +39,12 @@
       this.reversalWarning = false;
       this.reversalFlashTimer = 0;
       this.reversalCount = 0;
+      this.tempoIndex = 0;
+      this.tempoTimer = 0;
+      this.tempoWarning = false;
+      this.tempoFlashTimer = 0;
+      this.tempoPhaseLabel = "";
+      this.nextTempoBpm = null;
       this.bestScore = this._loadBestScore();
       this.introBannerTimer = 0;
 
@@ -132,6 +138,18 @@
       this.reversalWarning = false;
       this.reversalFlashTimer = 0;
       this.reversalCount = 0;
+      this.tempoIndex = 0;
+      if (this.level.dynamicTempo && this.level.tempoSchedule && this.level.tempoSchedule.length > 1) {
+        this.tempoTimer = this.level.tempoShiftInterval || 18;
+        this.tempoPhaseLabel = this.level.tempoSchedule[0].label;
+        this.nextTempoBpm = this.level.tempoSchedule[1].bpm;
+      } else {
+        this.tempoTimer = 0;
+        this.tempoPhaseLabel = "";
+        this.nextTempoBpm = null;
+      }
+      this.tempoWarning = false;
+      this.tempoFlashTimer = 0;
       if (resetTotals && this.currentLevelIndex === 0) {
         this.score = 0;
         this.perfectSyncs = 0;
@@ -214,6 +232,65 @@
         this._triggerAdjacentConveyorReversal();
       } else {
         this.reversalWarning = false;
+      }
+    }
+
+    _updateDynamicTempo(dt) {
+      const sched = this.level.tempoSchedule;
+      if (!this.level.dynamicTempo || !sched || sched.length < 2) {
+        this.tempoWarning = false;
+        return;
+      }
+
+      const warnSecs = this.level.tempoWarnSeconds || 4.0;
+      this.tempoTimer -= dt;
+      const nextIdx = (this.tempoIndex + 1) % sched.length;
+      this.nextTempoBpm = sched[nextIdx].bpm;
+      this.tempoWarning = this.tempoTimer <= warnSecs && this.tempoTimer > 0;
+
+      // Update preview ghost notch ratios while telegraphing incoming tempo change
+      for (const p of this.level.pendulums) {
+        p.nextTargetBpmRatio = this.tempoWarning
+          ? GM.utils.bpmToBallastRatio(this.nextTempoBpm, p.bpmMin, p.bpmMax)
+          : null;
+      }
+
+      if (this.tempoTimer <= 0) {
+        const oldBpm = this.level.bpm;
+        this.tempoIndex = nextIdx;
+        const entry = sched[this.tempoIndex];
+        this.level.bpm = entry.bpm;
+        this.tempoPhaseLabel = entry.label;
+        this.tempoTimer = this.level.tempoShiftInterval || 18;
+        this.tempoWarning = false;
+        this.tempoFlashTimer = 2.0;
+
+        // Smoothly preserve beat phase while updating master ship tempo
+        this.metronome.setBpm(entry.bpm);
+        this.audio.playTempoShift(entry.bpm, oldBpm);
+        this.camera.shake(3.5);
+
+        // Update every pendulum rig's target tempo notch so players must readjust weights!
+        const newNext = sched[(this.tempoIndex + 1) % sched.length];
+        this.nextTempoBpm = newNext.bpm;
+        for (const p of this.level.pendulums) {
+          p.targetBpm = entry.bpm;
+          p.targetBpmRatio = GM.utils.bpmToBallastRatio(entry.bpm, p.bpmMin, p.bpmMax);
+          p.nextTargetBpmRatio = null;
+          // If weight is now outside the new tolerance, gracefully release sync for re-tuning
+          if (Math.abs(p.currentBpm - p.targetBpm) > GM.CONFIG.PENDULUM.BPM_TOLERANCE) {
+            p.isSynced = false;
+            p.syncHold = 0;
+          }
+        }
+
+        this.particles.spawnCallout(
+          this.player.getCenterX(),
+          this.player.y - 44,
+          `♪ TEMPO SHIFT: ${entry.bpm} BPM (${entry.label})`,
+          "#ffe29c",
+          1.14
+        );
       }
     }
 
@@ -375,6 +452,10 @@
       if (this.reversalFlashTimer > 0) {
         this.reversalFlashTimer = Math.max(0, this.reversalFlashTimer - dt);
       }
+      if (this.tempoFlashTimer > 0) {
+        this.tempoFlashTimer = Math.max(0, this.tempoFlashTimer - dt);
+      }
+      this._updateDynamicTempo(dt);
       this.metronome.update(dt);
       this._updateBeatMechanisms(dt);
       this._updatePlayer(dt);
@@ -505,7 +586,15 @@
             this._addScore(bonus);
             this.particles.spawnCallout(p.bobX, p.bobY - 28, `TEMPO SYNCED! +${bonus}`, "#63e6d3", 1.12);
           } else {
-            this.particles.spawnCallout(p.bobX, p.bobY - 28, `${p.targetBpm} BPM LOCKED`, "#63e6d3", 0.96);
+            const resyncBonus = this.level.dynamicTempo ? 150 : 0;
+            if (resyncBonus > 0) this._addScore(resyncBonus);
+            this.particles.spawnCallout(
+              p.bobX,
+              p.bobY - 28,
+              resyncBonus > 0 ? `RE-SYNCED ${p.targetBpm} BPM! +${resyncBonus}` : `${p.targetBpm} BPM LOCKED`,
+              "#63e6d3",
+              1.02
+            );
           }
         }
       }

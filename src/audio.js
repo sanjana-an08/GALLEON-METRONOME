@@ -326,6 +326,14 @@
       setTimeout(() => this.playBellTone(440, 0.36, 0.15), 80);
     }
 
+    // Harmonic clockwork shift chord when the ship's target tempo changes
+    playTempoShift(newBpm, oldBpm) {
+      if (!this.ctx || !this.master || this.muted) return;
+      const rising = newBpm >= oldBpm;
+      this.playBellTone(rising ? 392.0 : 523.25, 0.38, 0.16);
+      setTimeout(() => this.playBellTone(rising ? 587.33 : 392.0, 0.44, 0.14), 100);
+    }
+
     playLevelComplete() {
       if (!this.ctx || !this.master || this.muted) return;
       const fanfare = [392.0, 523.25, 659.25, 783.99, 1046.5];

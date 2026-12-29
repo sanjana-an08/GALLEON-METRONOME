@@ -126,6 +126,22 @@
         } else if (game.reversalWarning) {
           const blink = 0.72 + Math.sin(metro.totalTime * 10) * 0.24;
           this._drawReversalBanner(ctx, "⚠  WARNING: NEXT ACTIVATION REVERSES CONVEYOR DIRECTION!", "#f5c25b", blink);
+        } else if (game.tempoFlashTimer > 0) {
+          this._drawReversalBanner(
+            ctx,
+            `♪  TEMPO SHIFTED: ${level.bpm} BPM (${game.tempoPhaseLabel}) — READJUST WEIGHTS!`,
+            "#63e6d3",
+            Math.min(1, game.tempoFlashTimer * 0.9)
+          );
+        } else if (game.tempoWarning && game.nextTempoBpm) {
+          const secsLeft = Math.max(1, Math.ceil(game.tempoTimer));
+          const blink = 0.75 + Math.sin(metro.totalTime * 9) * 0.22;
+          this._drawReversalBanner(
+            ctx,
+            `♪  TEMPO SHIFT IN ${secsLeft}s  →  ${game.nextTempoBpm} BPM!`,
+            "#ffe29c",
+            blink
+          );
         }
       }
 
@@ -1893,6 +1909,18 @@
           ctx.stroke();
         }
 
+        // === GHOST PREVIEW NOTCH FOR INCOMING DYNAMIC TEMPO SHIFT ===
+        if (typeof p.nextTargetBpmRatio === "number") {
+          const nextY = p.length * p.nextTargetBpmRatio;
+          ctx.save();
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = "rgba(162, 245, 238, 0.85)";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(-16, nextY - 8, 32, 16);
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+
         // === GLOWING TARGET TEMPO NOTCH BRACKET ===
         if (typeof p.targetBpmRatio === "number") {
           const targetY = p.length * p.targetBpmRatio;
@@ -2696,8 +2724,11 @@
       // Sync Progress section (left 66% of center panel)
       ctx.textAlign = "left";
       ctx.font = "700 10px 'Trebuchet MS', sans-serif";
-      ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#f5c25b";
-      ctx.fillText(`SYNCHRONIZATION METER · TARGET ${level.bpm} BPM`, 374, 31);
+      ctx.fillStyle = game.tempoWarning ? "#ffe29c" : allRigsSynced ? "#63e6d3" : "#f5c25b";
+      const shiftTag = level.dynamicTempo && game.nextTempoBpm
+        ? ` · SHIFT ${game.nextTempoBpm} IN ${Math.max(1, Math.ceil(game.tempoTimer))}s`
+        : "";
+      ctx.fillText(`SYNCHRONIZATION METER · ${level.bpm} BPM${shiftTag}`, 374, 31);
 
       ctx.textAlign = "right";
       ctx.font = "700 13px Georgia, serif";
