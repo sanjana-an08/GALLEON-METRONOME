@@ -188,16 +188,18 @@
       const platforms = [
         // Starting bulkhead foyer
         { x: 0, y: 580, w: 340, h: 240, kind: "solid" },
-        // Bulkhead bridge deck
+        // Bulkhead bridge deck + upper damaged maintenance catwalk
         { x: 410, y: 560, w: 360, h: 260, kind: "solid" },
+        { x: 445, y: 455, w: 88, h: 20, kind: "beam" },
         // Ascending phasing steps
         { x: 840, y: 510, w: 105, h: 24, kind: "phase", parity: "odd" },
         { x: 1015, y: 455, w: 105, h: 24, kind: "phase", parity: "even" },
         // Relic 1 upper perch
         { x: 1185, y: 380, w: 125, h: 24, kind: "beam" },
-        // Lower recovery deck + climb step
+        // Lower recovery deck + climb step + mid phasing catwalk
         { x: 1180, y: 550, w: 285, h: 270, kind: "solid" },
         { x: 1205, y: 465, w: 80, h: 20, kind: "beam" },
+        { x: 1335, y: 430, w: 94, h: 22, kind: "phase", parity: "odd" },
         // Twin Pendulum Gallery
         { x: 1535, y: 520, w: 470, h: 300, kind: "solid" },
         // Coupled Rigging Carriages driven by l2_p1 and l2_p2
@@ -447,6 +449,34 @@
         { type: "gauge", x: 2190, y: 415, r: 22 },
         { type: "gauge", x: 3005, y: 365, r: 22 },
 
+        // Rusty corroded engine gears (rotating slow / jammed)
+        { type: "rustGear", x: 145, y: 295, r: 68, teeth: 12, dir: 1, speed: 0.45 },
+        { type: "rustGear", x: 890, y: 240, r: 54, teeth: 10, dir: -1, speed: 0.32 },
+        { type: "rustGear", x: 1520, y: 265, r: 82, teeth: 14, dir: 1, speed: 0.25 },
+        { type: "rustGear", x: 2360, y: 210, r: 62, teeth: 10, dir: -1, speed: 0.5 },
+        { type: "rustGear", x: 2910, y: 560, r: 74, teeth: 12, dir: 0, speed: 0 }, // jammed crooked wreck gear!
+        { type: "rustGear", x: 3320, y: 235, r: 58, teeth: 11, dir: 1, speed: 0.4 },
+
+        // Snapped / broken ropes dangling and swaying from splintered beams
+        { type: "brokenRope", x: 345, y: 120, length: 225, kind: "hemp" },
+        { type: "brokenRope", x: 740, y: 95, length: 260, kind: "chain" },
+        { type: "brokenRope", x: 1140, y: 105, length: 190, kind: "hemp" },
+        { type: "brokenRope", x: 1605, y: 80, length: 185, kind: "hemp" },
+        { type: "brokenRope", x: 2270, y: 75, length: 210, kind: "chain" },
+        { type: "brokenRope", x: 2745, y: 85, length: 175, kind: "hemp" },
+        { type: "brokenRope", x: 3175, y: 70, length: 195, kind: "chain" },
+
+        // Glowing pressurized engine cores & arcing spark coils
+        { type: "glowCore", x: 295, y: 492, r: 20, color: "#63e6d3" },
+        { type: "glowCore", x: 1425, y: 458, r: 22, color: "#f5a642" },
+        { type: "glowCore", x: 2195, y: 392, r: 20, color: "#63e6d3" },
+        { type: "glowCore", x: 3475, y: 302, r: 22, color: "#ff7e5f" },
+
+        { type: "sparkCoil", x: 725, y: 560, height: 84 },
+        { type: "sparkCoil", x: 1555, y: 520, height: 78 },
+        { type: "sparkCoil", x: 2515, y: 425, height: 76 },
+        { type: "sparkCoil", x: 3395, y: 390, height: 72 },
+
         { type: "mechGear", x: 455, y: 625, r: 44, teeth: 10, dir: 1 },
         { type: "mechGear", x: 530, y: 645, r: 28, teeth: 8, dir: -1 },
         { type: "mechGear", x: 1245, y: 630, r: 52, teeth: 12, dir: -1 },
@@ -467,9 +497,9 @@
       return {
         index: 1,
         id: 2,
-        roman: "DECK II",
-        name: "The Chronometer Core",
-        subtitle: "112 BPM · Outrun the bulkheads & twin pendulums",
+        roman: "LEVEL 2",
+        name: "Damaged Engine Deck",
+        subtitle: "112 BPM · Rusty gears, broken rigging & glowing cores below decks",
         bpm: 112,
         worldWidth: 3660,
         worldHeight: 800,
@@ -477,21 +507,21 @@
         spawn: { x: 78, y: 520 },
         goal: { x: 3525, y: 390, w: 78, h: 110, open: false, style: "chronometerAltar" },
         theme: {
-          skyTop: "#150a22",
-          skyMid: "#2c172e",
-          skyBot: "#08060f",
-          rayColor: "rgba(248, 152, 72, 0.12)",
+          skyTop: "#0a0714",
+          skyMid: "#1e1222",
+          skyBot: "#050408",
+          rayColor: "rgba(255, 118, 62, 0.12)",
           tintAccent: "#f5a642",
           brassGlow: "#ffe29c",
-          waterColor: "rgba(38, 14, 34, 0.84)",
-          waterRim: "rgba(245, 134, 66, 0.72)",
-          fogColor: "rgba(20, 8, 22, 0.4)",
+          waterColor: "rgba(26, 10, 22, 0.88)",
+          waterRim: "rgba(255, 122, 62, 0.72)",
+          fogColor: "rgba(12, 5, 14, 0.48)",
           deckStyle: "ironwood",
           ambientKind: "embers",
-          ridgeColor: "rgba(18, 9, 26, 0.74)",
-          hullRibColor: "rgba(42, 22, 16, 0.56)",
-          particleColor: "rgba(255, 190, 108, 0.7)",
-          lanternGlow: "rgba(255, 138, 76, 0.48)",
+          ridgeColor: "rgba(12, 7, 18, 0.82)",
+          hullRibColor: "rgba(48, 22, 14, 0.62)",
+          particleColor: "rgba(255, 152, 82, 0.72)",
+          lanternGlow: "rgba(255, 126, 62, 0.52)",
         },
         platforms,
         steamVents,

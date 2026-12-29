@@ -691,6 +691,74 @@
           ctx.arc(0, pr.length, 4, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
+        } else if (pr.type === "rustGear") {
+          // Corroded, oxidized iron & rust gear (slow grinding or jammed crooked!)
+          const rot = pr.dir === 0 ? 0.24 : metro.gearRotation * pr.dir * (pr.speed || 0.4);
+          this._drawGear(ctx, pr.x, pr.y, pr.r, pr.teeth, rot, "rgba(110, 56, 34, 0.72)");
+          ctx.save();
+          ctx.translate(pr.x, pr.y);
+          ctx.rotate(rot);
+          // Rust oxide patches & verdigris speckles
+          ctx.fillStyle = "rgba(166, 78, 36, 0.5)";
+          ctx.beginPath();
+          ctx.arc(pr.r * 0.34, -pr.r * 0.2, pr.r * 0.2, 0, Math.PI * 2);
+          ctx.arc(-pr.r * 0.28, pr.r * 0.28, pr.r * 0.16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(38, 20, 12, 0.72)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, pr.r * 0.84, 0, Math.PI * 2);
+          ctx.stroke();
+          // Axle bolt
+          ctx.fillStyle = "#362015";
+          ctx.beginPath();
+          ctx.arc(0, 0, pr.r * 0.18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (pr.type === "brokenRope") {
+          // Snapped dangling hemp rope or severed iron chain with frayed ends
+          const sway = Math.sin(metro.totalTime * 1.6 + pr.x * 0.03) * 14;
+          const isChain = pr.kind === "chain";
+          ctx.save();
+          if (isChain) {
+            const links = Math.max(5, Math.floor(pr.length / 20));
+            for (let i = 0; i < links; i++) {
+              const u = i / links;
+              const lx = pr.x + sway * u * u;
+              const ly = pr.y + pr.length * u;
+              ctx.strokeStyle = i % 2 === 0 ? "#695246" : "#3a2d28";
+              ctx.lineWidth = 2.8;
+              ctx.beginPath();
+              ctx.ellipse(lx, ly, 4.5, 8.5, sway * 0.012 * u, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            // Broken jagged end link
+            ctx.strokeStyle = "#b56945";
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(pr.x + sway, pr.y + pr.length, 6, 0.4, Math.PI * 1.5);
+            ctx.stroke();
+          } else {
+            ctx.strokeStyle = "#6e5436";
+            ctx.lineWidth = 4;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(pr.x, pr.y);
+            ctx.quadraticCurveTo(pr.x + sway * 0.45, pr.y + pr.length * 0.55, pr.x + sway, pr.y + pr.length);
+            ctx.stroke();
+            // Frayed broken strands splayed at bottom tip
+            ctx.strokeStyle = "#8a6d45";
+            ctx.lineWidth = 1.6;
+            const endX = pr.x + sway;
+            const endY = pr.y + pr.length;
+            for (let s = -2; s <= 2; s++) {
+              ctx.beginPath();
+              ctx.moveTo(endX, endY);
+              ctx.lineTo(endX + s * 6 + sway * 0.15, endY + 14 + Math.abs(s) * 2);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
         }
       }
     }
@@ -784,7 +852,84 @@
     // =========================================================================
     _drawFrontProps(ctx, level, metro) {
       for (const pr of level.props) {
-        if (pr.type === "porthole") {
+        if (pr.type === "glowCore") {
+          // Glowing pressurized energy core caged inside riveted iron bands
+          const pulseR = pr.r * (1.85 + metro.pulse * 0.5);
+          ctx.save();
+          ctx.translate(pr.x, pr.y);
+          const halo = ctx.createRadialGradient(0, 0, 3, 0, 0, pulseR);
+          halo.addColorStop(0, pr.color);
+          halo.addColorStop(0.45, "rgba(255, 162, 72, 0.25)");
+          halo.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = pr.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, pr.r * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.globalAlpha = 0.78;
+          ctx.beginPath();
+          ctx.arc(-pr.r * 0.18, -pr.r * 0.18, pr.r * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+
+          // Protective iron cage rings
+          ctx.strokeStyle = "#36261d";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, pr.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-pr.r, 0);
+          ctx.lineTo(pr.r, 0);
+          ctx.moveTo(0, -pr.r);
+          ctx.lineTo(0, pr.r);
+          ctx.stroke();
+          ctx.restore();
+        } else if (pr.type === "sparkCoil") {
+          // Damaged copper Tesla/engine coil arcing periodically on the beat
+          ctx.save();
+          ctx.translate(pr.x, pr.y);
+          ctx.fillStyle = "#2b1d17";
+          ctx.fillRect(-10, -pr.height, 20, pr.height);
+          ctx.strokeStyle = "#9c6230";
+          ctx.lineWidth = 2.5;
+          for (let cy = -12; cy > -pr.height + 14; cy -= 11) {
+            ctx.beginPath();
+            ctx.moveTo(-12, cy);
+            ctx.lineTo(12, cy - 4);
+            ctx.stroke();
+          }
+          // Glowing coil orb tip
+          const glowOn = metro.pulse > 0.25 || Math.sin(metro.totalTime * 11 + pr.x) > 0.45;
+          ctx.fillStyle = glowOn ? "#8cf5ea" : "#406b72";
+          ctx.beginPath();
+          ctx.arc(0, -pr.height - 6, 8, 0, Math.PI * 2);
+          ctx.fill();
+          if (glowOn) {
+            const g = ctx.createRadialGradient(0, -pr.height - 6, 2, 0, -pr.height - 6, 30);
+            g.addColorStop(0, "rgba(130, 248, 240, 0.72)");
+            g.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(0, -pr.height - 6, 30, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Crackling electric arc flick
+            ctx.strokeStyle = "#d9fffc";
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(0, -pr.height - 6);
+            ctx.lineTo(Math.sin(metro.totalTime * 42 + pr.x) * 14, -pr.height - 20);
+            ctx.lineTo(Math.cos(metro.totalTime * 35 + pr.x) * 20, -pr.height - 30);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (pr.type === "porthole") {
           ctx.save();
           ctx.translate(pr.x, pr.y);
           ctx.fillStyle = "#0e3845";
@@ -1290,10 +1435,24 @@
             ctx.lineTo(p.x + p.w, sy);
             ctx.stroke();
           }
-          // Subtle deck-side glowing amber seam on Deck II
+          // Subtle deck-side glowing amber seam & rust/crack damage on Level 2
           if (isIronwood) {
-            ctx.fillStyle = `rgba(245, 152, 66, ${0.22 + metro.pulse * 0.25})`;
+            ctx.fillStyle = `rgba(245, 132, 56, ${0.28 + metro.pulse * 0.3})`;
             ctx.fillRect(p.x + 10, p.y + 32, p.w - 20, 3);
+            // Rust patches & jagged structural hull cracks
+            ctx.fillStyle = "rgba(128, 52, 26, 0.38)";
+            for (let rx = p.x + 32; rx < p.x + p.w - 28; rx += 92) {
+              ctx.beginPath();
+              ctx.ellipse(rx, p.y + 20, 16, 7, 0.15, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(12, 6, 6, 0.72)";
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(rx + 28, p.y + 6);
+              ctx.lineTo(rx + 22, p.y + 24);
+              ctx.lineTo(rx + 30, p.y + 42);
+              ctx.stroke();
+            }
           }
         }
         ctx.fillStyle = isIronwood ? "#d6a456" : "#1c1915";
