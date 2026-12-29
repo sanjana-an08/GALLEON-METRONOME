@@ -312,6 +312,20 @@
       this.playBellTone(520, 0.16, 0.11);
     }
 
+    // Double-pulse brass alert before the 3rd activation reverses conveyors
+    playReversalWarning() {
+      if (!this.ctx || !this.master || this.muted) return;
+      this.playBellTone(622.25, 0.18, 0.12);
+      setTimeout(() => this.playBellTone(587.33, 0.22, 0.11), 115);
+    }
+
+    // Deep gear-shift chime when adjacent conveyors reverse direction
+    playReversalFlip() {
+      if (!this.ctx || !this.master || this.muted) return;
+      this.playBellTone(293.66, 0.34, 0.18);
+      setTimeout(() => this.playBellTone(440, 0.36, 0.15), 80);
+    }
+
     playLevelComplete() {
       if (!this.ctx || !this.master || this.muted) return;
       const fanfare = [392.0, 523.25, 659.25, 783.99, 1046.5];

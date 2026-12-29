@@ -36,6 +36,9 @@
       this.totalElapsedTime = 0;
       this.activations = 0;
       this.deckActivations = 0;
+      this.reversalWarning = false;
+      this.reversalFlashTimer = 0;
+      this.reversalCount = 0;
       this.bestScore = this._loadBestScore();
       this.introBannerTimer = 0;
 
@@ -126,6 +129,9 @@
       this.coinsCollected = 0;
       this.elapsedTime = 0;
       this.deckActivations = 0;
+      this.reversalWarning = false;
+      this.reversalFlashTimer = 0;
+      this.reversalCount = 0;
       if (resetTotals && this.currentLevelIndex === 0) {
         this.score = 0;
         this.perfectSyncs = 0;
@@ -189,6 +195,71 @@
       if (this.state !== GM.CONFIG.STATES.PLAYING) return;
       this.activations++;
       this.deckActivations++;
+
+      const mod = this.deckActivations % 3;
+      if (mod === 2) {
+        // Right BEFORE every third activation: trigger clear warning indicators!
+        this.reversalWarning = true;
+        this.audio.playReversalWarning();
+        this.particles.spawnCallout(
+          this.player.getCenterX(),
+          this.player.y - 34,
+          "⚠ NEXT ACT: CONVEYOR REVERSAL!",
+          "#ff9b54",
+          1.08
+        );
+      } else if (mod === 0) {
+        // Every 3rd activation: reverse adjacent conveyor lane directions!
+        this.reversalWarning = false;
+        this._triggerAdjacentConveyorReversal();
+      } else {
+        this.reversalWarning = false;
+      }
+    }
+
+    _triggerAdjacentConveyorReversal() {
+      const conveyors = this.level.platforms.filter((p) => p.kind === "conveyor");
+      if (conveyors.length === 0) return;
+
+      // Find nearest conveyor lane to the player, then flip it & its adjacent linked lanes
+      const px = this.player.getCenterX();
+      let nearest = conveyors[0];
+      let bestDist = Infinity;
+      for (const c of conveyors) {
+        const d = Math.abs(px - (c.x + c.w * 0.5));
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = c;
+        }
+      }
+
+      const flipIds = new Set(nearest.adjacentConveyorIds || [nearest.id]);
+      flipIds.add(nearest.id);
+
+      for (const c of conveyors) {
+        if (!flipIds.has(c.id)) continue;
+        c.beltDir = -(c.beltDir || 1);
+        c.reverseFlash = 1.2;
+        this.particles.spawnRing(c.x + c.w * 0.5, c.y + c.h * 0.5, "#ff7e5f", 96);
+        this.particles.spawnBurst(c.x + c.w * 0.5, c.y + c.h * 0.5, 16, {
+          color: c.beltDir > 0 ? "#63e6d3" : "#ff8d66",
+          minSpeed: 55,
+          maxSpeed: 185,
+          life: 0.55,
+        });
+      }
+
+      this.reversalCount++;
+      this.reversalFlashTimer = 1.4;
+      this.audio.playReversalFlip();
+      this.camera.shake(6);
+      this.particles.spawnCallout(
+        this.player.getCenterX(),
+        this.player.y - 36,
+        "⇄ CONVEYORS REVERSED!",
+        "#ff8d66",
+        1.18
+      );
     }
 
     nextLevel() {
@@ -301,6 +372,9 @@
     _fixedUpdate(dt) {
       this.elapsedTime += dt;
       this.totalElapsedTime += dt;
+      if (this.reversalFlashTimer > 0) {
+        this.reversalFlashTimer = Math.max(0, this.reversalFlashTimer - dt);
+      }
       this.metronome.update(dt);
       this._updateBeatMechanisms(dt);
       this._updatePlayer(dt);
@@ -464,8 +538,10 @@
               targetSpeed = GM.utils.lerp(118, 168, t);
             }
           }
-          plat.targetBeltSpeed = targetSpeed;
-          plat.beltSpeed = GM.utils.lerp(plat.beltSpeed, targetSpeed, beltEase);
+          const dir = plat.beltDir || 1;
+          plat.targetBeltSpeed = targetSpeed * dir;
+          if (plat.reverseFlash > 0) plat.reverseFlash = Math.max(0, plat.reverseFlash - dt);
+          plat.beltSpeed = GM.utils.lerp(plat.beltSpeed, plat.targetBeltSpeed, beltEase);
           plat.beltOffset = (plat.beltOffset + plat.beltSpeed * dt) % 36;
           plat.dx = plat.beltSpeed * dt;
           plat.dy = 0;

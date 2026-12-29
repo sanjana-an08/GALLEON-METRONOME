@@ -22,6 +22,7 @@ Open `index.html` directly in any modern browser (classic ordered scripts are us
 - Every swinging pendulum acts as a **Ballast Rig** linked via a pulsing rigging cable to a **moving carriage platform**.
 - Slide the brass ballast weight **UP** (`Q` / drag up) to **speed up BPM** or **DOWN** (`E` / drag down) to **slow down BPM**, locking it into the glowing golden target notch (`±6 BPM` tolerance with gentle magnetic detent snap).
 - Synchronized rigs phase-lock their coupled platforms to the ship's required tempo, turn seafoam-emerald, and award a `+200` `TEMPO SYNCED!` bonus.
+- **Special Rule — Every 3rd Activation:** On activation `2`, `5`, `8`, … a flashing warning alerts you (`⚠ REV IN 1!`). On the **3rd activation** (`3`, `6`, `9`, …), adjacent conveyor lanes smoothly reverse direction (`FORWARD ›››` ↔ `REVERSE ‹‹‹`).
 - Both **all 3 Chronometer Relics** and **all Ballast Rigs synchronized** are required to unlock each deck's Extraction Bell Hatch.
 
 ## Two-Level Progression

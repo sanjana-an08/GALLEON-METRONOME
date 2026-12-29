@@ -95,7 +95,7 @@
       this._drawGoalHatch(ctx, level, metro, game.relicsCollected, game.rigsSynced, game.getSyncProgress());
       this._drawCheckpoints(ctx, level, metro);
       this._drawBulkheads(ctx, level, metro);
-      this._drawPlatforms(ctx, level, metro);
+      this._drawPlatforms(ctx, level, metro, game.reversalWarning);
       this._drawTargetPlates(ctx, level, metro);
       this._drawBoundaries(ctx, level);
       this._drawObstacles(ctx, level, metro);
@@ -117,6 +117,16 @@
       if (game.state !== GM.CONFIG.STATES.TITLE) {
         this._drawHUD(ctx, game);
         this._drawRhythmBar(ctx, metro, level);
+      }
+
+      // Reversal warning / post-reversal notification ribbon
+      if (game.state === GM.CONFIG.STATES.PLAYING) {
+        if (game.reversalFlashTimer > 0) {
+          this._drawReversalBanner(ctx, "⇄  ADJACENT CONVEYORS REVERSED!", "#ff8d66", Math.min(1, game.reversalFlashTimer * 1.4));
+        } else if (game.reversalWarning) {
+          const blink = 0.72 + Math.sin(metro.totalTime * 10) * 0.24;
+          this._drawReversalBanner(ctx, "⚠  WARNING: NEXT ACTIVATION REVERSES CONVEYOR DIRECTION!", "#f5c25b", blink);
+        }
       }
 
       // Deck intro title ribbon
@@ -1172,7 +1182,7 @@
     // =========================================================================
     // PLATFORMS (SOLID TIMBER, BEAMS, & BEAT-PHASING PLANKS)
     // =========================================================================
-    _drawPlatforms(ctx, level, metro) {
+    _drawPlatforms(ctx, level, metro, reversalWarning = false) {
       const oddActive = metro.isOddBeat();
 
       const rigMap = {};
@@ -1188,19 +1198,27 @@
           const offset = ((p.beltOffset || 0) % 36 + 36) % 36;
 
           ctx.save();
-          // Lane identifier pill directly above conveyor belt when multi-lane
-          if (p.laneLabel) {
+          // Lane identifier pill directly above conveyor belt + pre-reversal warning badge
+          const isReversed = (p.beltDir || 1) < 0;
+          const warnActive = Boolean(reversalWarning);
+          if (p.laneLabel || isReversed || warnActive) {
+            const topText = warnActive
+              ? "⚠ NEXT ACT REVERSES ⇄"
+              : isReversed
+                ? `${p.laneLabel ? p.laneLabel + " · " : ""}⇄ REVERSED`
+                : p.laneLabel;
             ctx.font = "700 9.5px 'Trebuchet MS', sans-serif";
-            const lw = ctx.measureText(p.laneLabel).width + 14;
-            ctx.fillStyle = "rgba(5, 18, 28, 0.88)";
-            ctx.strokeStyle = p.laneColor || accent;
-            ctx.lineWidth = 1.4;
-            this._roundRect(ctx, p.x + p.w * 0.5 - lw * 0.5, p.y - 24, lw, 17, 5);
+            const lw = ctx.measureText(topText).width + 16;
+            const badgeColor = warnActive ? "#ff9b54" : isReversed ? "#ff7e5f" : (p.laneColor || accent);
+            ctx.fillStyle = warnActive ? "rgba(62, 24, 14, 0.94)" : "rgba(5, 18, 28, 0.9)";
+            ctx.strokeStyle = badgeColor;
+            ctx.lineWidth = warnActive ? 2 : 1.4;
+            this._roundRect(ctx, p.x + p.w * 0.5 - lw * 0.5, p.y - 26, lw, 18, 5);
             ctx.fill();
             ctx.stroke();
             ctx.textAlign = "center";
-            ctx.fillStyle = p.laneColor || accent;
-            ctx.fillText(p.laneLabel, p.x + p.w * 0.5, p.y - 12);
+            ctx.fillStyle = badgeColor;
+            ctx.fillText(topText, p.x + p.w * 0.5, p.y - 14);
           }
           // Support legs extending cleanly down to the seafloor/water
           ctx.fillStyle = "#5c3f22";
@@ -1210,9 +1228,12 @@
           ctx.fillRect(p.x + 26, p.y + p.h, 18, 6);
           ctx.fillRect(p.x + p.w - 44, p.y + p.h, 18, 6);
 
-          // Main conveyor belt housing
-          if (synced) {
-            ctx.shadowColor = "#63e6d3";
+          // Main conveyor belt housing (pulses amber-coral on pre-reversal warning or flip flash)
+          if (warnActive || p.reverseFlash > 0) {
+            ctx.shadowColor = "#ff7e5f";
+            ctx.shadowBlur = 16 + Math.sin(metro.totalTime * 14) * 8;
+          } else if (synced) {
+            ctx.shadowColor = p.laneColor || "#63e6d3";
             ctx.shadowBlur = 14 + metro.pulse * 8;
           }
           ctx.fillStyle = frameFill;
@@ -1239,8 +1260,8 @@
           ctx.restore();
 
           // Outer brass rail outline
-          ctx.strokeStyle = accent;
-          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = warnActive ? "#ff9b54" : isReversed ? "#ff7e5f" : accent;
+          ctx.lineWidth = warnActive ? 3 : 2.5;
           this._roundRect(ctx, p.x, p.y, p.w, p.h, p.h * 0.5);
           ctx.stroke();
 
@@ -1271,8 +1292,9 @@
           ctx.textAlign = "center";
           ctx.fillStyle = accent;
           const holdPct = rig ? Math.round(GM.utils.clamp((rig.syncHold || 0) / GM.CONFIG.PENDULUM.SYNC_HOLD_SECONDS, 0, 1) * 100) : 100;
+          const dirArrows = isReversed ? "‹‹‹" : "›››";
           const label = synced
-            ? "CADENCE MATCHED · 84 BPM ›››"
+            ? `CADENCE MATCHED · ${level.bpm} BPM ${isReversed ? "(REV) " : ""}${dirArrows}`
             : holdPct > 5
               ? `STABILIZING… ${holdPct}%`
               : tooFast
@@ -2705,12 +2727,13 @@
       ctx.fillStyle = "#f8dc93";
       ctx.fillText(timerStr, 954, 49);
 
-      // Activation Count
+      // Activation Count + Reversal Countdown Warning
+      const untilRev = 3 - (game.deckActivations % 3);
       ctx.font = "700 9.5px 'Trebuchet MS', sans-serif";
-      ctx.fillStyle = "#9db6c2";
-      ctx.fillText("ACTIVATIONS", 1036, 29);
+      ctx.fillStyle = game.reversalWarning ? "#ff9b54" : "#9db6c2";
+      ctx.fillText(game.reversalWarning ? "⚠ REV IN 1!" : `ACT · REV IN ${untilRev}`, 1036, 29);
       ctx.font = "700 19px Georgia, serif";
-      ctx.fillStyle = "#63e6d3";
+      ctx.fillStyle = game.reversalWarning ? "#ff8d66" : "#63e6d3";
       ctx.fillText(String(game.deckActivations), 1036, 49);
 
       // Score & Combo (right aligned top row)
@@ -2814,6 +2837,25 @@
       ctx.fillRect(-9, -9, 18, 18);
       ctx.strokeRect(-9, -9, 18, 18);
 
+      ctx.restore();
+    }
+
+    _drawReversalBanner(ctx, text, color, alpha) {
+      ctx.save();
+      ctx.globalAlpha = GM.utils.clamp(alpha, 0, 1);
+      ctx.font = "700 12px 'Trebuchet MS', sans-serif";
+      const w = Math.max(360, ctx.measureText(text).width + 44);
+      const x = this.W * 0.5 - w * 0.5;
+      const y = 92;
+      ctx.fillStyle = "rgba(38, 14, 10, 0.9)";
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      this._roundRect(ctx, x, y, w, 30, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = color;
+      ctx.fillText(text, this.W * 0.5, y + 19);
       ctx.restore();
     }
 
