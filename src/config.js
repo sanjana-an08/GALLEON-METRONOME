@@ -1,0 +1,67 @@
+(function () {
+  "use strict";
+
+  window.GM = window.GM || {};
+
+  GM.CONFIG = {
+    LOGICAL_WIDTH: 1280,
+    LOGICAL_HEIGHT: 720,
+    FIXED_DT: 1 / 120,
+    MAX_FRAME_DT: 0.05,
+    STORAGE_KEY: "galleon_metronome_best_v1",
+
+    // Player physics tuned for generous, snappy platforming
+    PLAYER: {
+      WIDTH: 28,
+      HEIGHT: 44,
+      GRAVITY: 1550,
+      MAX_FALL: 820,
+      RUN_SPEED: 290,
+      GROUND_ACCEL: 2600,
+      GROUND_DECEL: 2400,
+      AIR_ACCEL: 1750,
+      AIR_DECEL: 900,
+      JUMP_VELOCITY: -620,
+      JUMP_CUT: 0.5,
+      COYOTE_TIME: 0.12,
+      JUMP_BUFFER: 0.13,
+
+      DASH_SPEED: 560,
+      DASH_DURATION: 0.16,
+      SYNC_DASH_SPEED: 675,
+      SYNC_DASH_DURATION: 0.19,
+      DASH_COOLDOWN: 0.42,
+
+      MAX_LIVES: 3,
+      INVULN_TIME: 1.35,
+    },
+
+    // Timing windows around the beat peak (0 or 1), in seconds
+    TIMING: {
+      PERFECT_WINDOW: 0.115,
+      GOOD_WINDOW: 0.215,
+    },
+
+    COLORS: {
+      brass: "#e0b45c",
+      brassBright: "#f8dc93",
+      brassDark: "#7a531e",
+      seafoam: "#63e6d3",
+      cyanGlow: "#38d9c8",
+      danger: "#f26a5b",
+      amber: "#f5a642",
+      woodTop: "#7c5634",
+      woodMid: "#4d331f",
+      woodDark: "#2d1d12",
+    },
+
+    STATES: {
+      TITLE: "TITLE",
+      PLAYING: "PLAYING",
+      PAUSED: "PAUSED",
+      LEVEL_COMPLETE: "LEVEL_COMPLETE",
+      GAME_OVER: "GAME_OVER",
+      VICTORY: "VICTORY",
+    },
+  };
+})();

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GALLEON METRONOME - The Sunken Ship Challenge</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <div id="stage-frame">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="Galleon Metronome Game Canvas"></canvas>
+
+      <!-- TITLE OVERLAY -->
+      <section id="overlay-title" class="overlay active" role="dialog" aria-modal="true">
+        <div class="card card-title">
+          <div class="crest-line">
+            <span class="ornament">◆</span>
+            <span class="kicker">THE SUNKEN SHIP CHALLENGE</span>
+            <span class="ornament">◆</span>
+          </div>
+          <h1 class="game-title">GALLEON<br /><span>METRONOME</span></h1>
+          <p class="subtitle">
+            Keep time with the cursed brass pendulum of a drowned 17th-century flagship.
+            Leap phasing rigging, dodge steam vents, collect the <strong>3 Chronometer Relics</strong>,
+            and ring the Extraction Bell across two escalating decks.
+          </p>
+
+          <div class="controls-strip">
+            <div class="ctrl"><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd><span>Move</span></div>
+            <div class="ctrl"><kbd>W</kbd> / <kbd>Space</kbd><span>Jump</span></div>
+            <div class="ctrl"><kbd>Shift</kbd> / <kbd>J</kbd><span>Beat Dash</span></div>
+            <div class="ctrl"><kbd>P</kbd><span>Pause</span></div>
+            <div class="ctrl"><kbd>R</kbd><span>Restart</span></div>
+            <div class="ctrl"><kbd>M</kbd><span>Audio</span></div>
+          </div>
+
+          <div class="actions">
+            <button id="btn-play" class="btn btn-primary" type="button">Begin Dive</button>
+            <button id="btn-level-select" class="btn btn-secondary" type="button">Level 2: Core</button>
+          </div>
+          <p id="title-best" class="best-line">Best Voyage: 0 pts</p>
+        </div>
+      </section>
+
+      <!-- PAUSE OVERLAY -->
+      <section id="overlay-pause" class="overlay" role="dialog" aria-modal="true">
+        <div class="card card-compact">
+          <span class="kicker">CHRONOMETER HALTED</span>
+          <h2 class="overlay-heading">Paused</h2>
+          <p class="overlay-copy">The abyss waits on your next beat.</p>
+          <div class="actions stacked">
+            <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+            <button id="btn-restart-pause" class="btn btn-secondary" type="button">Restart Deck</button>
+            <button id="btn-mute-pause" class="btn btn-ghost" type="button">Toggle Audio</button>
+            <button id="btn-title-pause" class="btn btn-ghost" type="button">Return to Title</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- LEVEL COMPLETE OVERLAY -->
+      <section id="overlay-level-complete" class="overlay" role="dialog" aria-modal="true">
+        <div class="card card-compact">
+          <span class="kicker" id="lc-kicker">DECK I CLEARED</span>
+          <h2 class="overlay-heading" id="lc-heading">Bell Sounded!</h2>
+          <div class="stats-grid">
+            <div class="stat"><span class="stat-label">Deck Score</span><strong id="lc-score">0</strong></div>
+            <div class="stat"><span class="stat-label">Doubloons</span><strong id="lc-coins">0 / 0</strong></div>
+            <div class="stat"><span class="stat-label">Perfect Syncs</span><strong id="lc-syncs">0</strong></div>
+            <div class="stat"><span class="stat-label">Hull Rating</span><strong id="lc-rank">S</strong></div>
+          </div>
+          <div class="actions">
+            <button id="btn-next-level" class="btn btn-primary" type="button">Descend to Level 2</button>
+            <button id="btn-replay-level" class="btn btn-secondary" type="button">Replay Deck</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- GAME OVER OVERLAY -->
+      <section id="overlay-gameover" class="overlay" role="dialog" aria-modal="true">
+        <div class="card card-compact">
+          <span class="kicker kicker-danger">HULL BREACHED</span>
+          <h2 class="overlay-heading">Lost to the Deep</h2>
+          <p class="overlay-copy" id="go-copy">The metronome ticks on without you.</p>
+          <div class="stats-grid stats-two">
+            <div class="stat"><span class="stat-label">Score</span><strong id="go-score">0</strong></div>
+            <div class="stat"><span class="stat-label">Best</span><strong id="go-best">0</strong></div>
+          </div>
+          <div class="actions">
+            <button id="btn-retry" class="btn btn-primary" type="button">Retry Deck</button>
+            <button id="btn-title-go" class="btn btn-secondary" type="button">Title Screen</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VICTORY OVERLAY -->
+      <section id="overlay-victory" class="overlay" role="dialog" aria-modal="true">
+        <div class="card card-compact card-victory">
+          <span class="kicker">CURSE SILENCED</span>
+          <h2 class="overlay-heading">Galleon Conquered!</h2>
+          <p class="overlay-copy">
+            Both decks cleared and the Grand Chronometer Core rests still beneath the waves.
+          </p>
+          <div class="stats-grid">
+            <div class="stat"><span class="stat-label">Total Score</span><strong id="vic-score">0</strong></div>
+            <div class="stat"><span class="stat-label">Best Score</span><strong id="vic-best">0</strong></div>
+            <div class="stat"><span class="stat-label">Perfect Syncs</span><strong id="vic-syncs">0</strong></div>
+            <div class="stat"><span class="stat-label">Master Rank</span><strong id="vic-rank">S</strong></div>
+          </div>
+          <div class="actions">
+            <button id="btn-play-again" class="btn btn-primary" type="button">Dive Again</button>
+            <button id="btn-title-vic" class="btn btn-secondary" type="button">Title Screen</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Ordered classic scripts so index.html works seamlessly over HTTP AND file:// -->
+  <script src="src/config.js"></script>
+  <script src="src/utils.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/input.js"></script>
+  <script src="src/metronome.js"></script>
+  <script src="src/levels.js"></script>
+  <script src="src/entities.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/game.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,679 @@
+(function () {
+  "use strict";
+
+  window.GM = window.GM || {};
+
+  class Game {
+    constructor(canvas, ui) {
+      this.canvas = canvas;
+      this.ui = ui;
+      this.input = new GM.InputManager();
+      this.audio = new GM.AudioEngine();
+      this.metronome = new GM.Metronome(84);
+      this.particles = new GM.ParticleSystem();
+      this.renderer = new GM.Renderer(canvas);
+      this.camera = new GM.Camera(GM.CONFIG.LOGICAL_WIDTH, GM.CONFIG.LOGICAL_HEIGHT);
+
+      this.state = GM.CONFIG.STATES.TITLE;
+      this.currentLevelIndex = 0;
+      this.level = GM.createLevel(0);
+      this.player = new GM.Player(this.level.spawn.x, this.level.spawn.y);
+      this.activeSpawn = { x: this.level.spawn.x, y: this.level.spawn.y };
+
+      this.lives = GM.CONFIG.PLAYER.MAX_LIVES;
+      this.score = 0;
+      this.deckScore = 0;
+      this.combo = 1;
+      this.perfectSyncs = 0;
+      this.deckPerfectSyncs = 0;
+      this.relicsCollected = 0;
+      this.coinsCollected = 0;
+      this.bestScore = this._loadBestScore();
+      this.introBannerTimer = 0;
+
+      this._accumulator = 0;
+      this._lastTime = 0;
+      this._rafId = null;
+
+      this.metronome.onBeat((beatCount, beatInMeasure) => this._handleBeat(beatCount, beatInMeasure));
+      this._prepareAmbientScene();
+      this.renderer.resize();
+      this._syncUI();
+    }
+
+    _loadBestScore() {
+      try {
+        const raw = localStorage.getItem(GM.CONFIG.STORAGE_KEY);
+        const parsed = parseInt(raw, 10);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    _saveBestScore(val) {
+      if (val > this.bestScore) {
+        this.bestScore = val;
+        try {
+          localStorage.setItem(GM.CONFIG.STORAGE_KEY, String(this.bestScore));
+        } catch (e) {
+          // ignore storage errors
+        }
+      }
+    }
+
+    _prepareAmbientScene() {
+      this.level = GM.createLevel(0);
+      this.metronome.setBpm(this.level.bpm);
+      this.metronome.reset();
+      this.player.reset(this.level.spawn.x, this.level.spawn.y);
+      this.particles.initAmbientBubbles(this.level.worldWidth, this.level.worldHeight);
+      this.camera.reset(this.level.spawn.x + 260, this.level.spawn.y, this.level.worldWidth, this.level.worldHeight);
+      this._updateBeatMechanisms(0);
+    }
+
+    startLoop() {
+      this._lastTime = performance.now();
+      const frame = (now) => {
+        const rawDt = (now - this._lastTime) / 1000;
+        this._lastTime = now;
+        const clampedDt = Math.min(rawDt, GM.CONFIG.MAX_FRAME_DT);
+
+        this._tick(clampedDt);
+        this.renderer.render(this);
+        this.input.endFrame();
+
+        this._rafId = requestAnimationFrame(frame);
+      };
+      this._rafId = requestAnimationFrame(frame);
+    }
+
+    // =========================================================================
+    // STATE TRANSITIONS
+    // =========================================================================
+    startNewGame(levelIndex = 0) {
+      this.audio.unlock();
+      this.score = 0;
+      this.perfectSyncs = 0;
+      this.loadLevel(levelIndex, true);
+    }
+
+    loadLevel(levelIndex, resetTotals = false) {
+      this.audio.unlock();
+      this.currentLevelIndex = GM.utils.clamp(levelIndex, 0, GM.LEVEL_COUNT - 1);
+      this.level = GM.createLevel(this.currentLevelIndex);
+      this.activeSpawn = { x: this.level.spawn.x, y: this.level.spawn.y };
+      this.player.reset(this.activeSpawn.x, this.activeSpawn.y);
+      this.lives = GM.CONFIG.PLAYER.MAX_LIVES;
+      this.deckScore = 0;
+      this.deckPerfectSyncs = 0;
+      this.combo = 1;
+      this.relicsCollected = 0;
+      this.coinsCollected = 0;
+      if (resetTotals && this.currentLevelIndex === 0) {
+        this.score = 0;
+        this.perfectSyncs = 0;
+      }
+
+      this.metronome.setBpm(this.level.bpm);
+      this.metronome.reset();
+      this.particles.clear();
+      this.particles.initAmbientBubbles(this.level.worldWidth, this.level.worldHeight);
+      this.camera.reset(this.activeSpawn.x, this.activeSpawn.y, this.level.worldWidth, this.level.worldHeight);
+      this.introBannerTimer = 2.8;
+      this._updateBeatMechanisms(0);
+
+      this.state = GM.CONFIG.STATES.PLAYING;
+      this._syncUI();
+    }
+
+    restartCurrentLevel() {
+      this.audio.unlock();
+      // Remove current deck's points before resetting deck
+      this.score = Math.max(0, this.score - this.deckScore);
+      this.perfectSyncs = Math.max(0, this.perfectSyncs - this.deckPerfectSyncs);
+      this.loadLevel(this.currentLevelIndex, false);
+    }
+
+    nextLevel() {
+      if (this.currentLevelIndex + 1 < GM.LEVEL_COUNT) {
+        this.loadLevel(this.currentLevelIndex + 1, false);
+      } else {
+        this.startNewGame(0);
+      }
+    }
+
+    togglePause() {
+      if (this.state === GM.CONFIG.STATES.PLAYING) {
+        this.state = GM.CONFIG.STATES.PAUSED;
+        this._syncUI();
+      } else if (this.state === GM.CONFIG.STATES.PAUSED) {
+        this.state = GM.CONFIG.STATES.PLAYING;
+        this._syncUI();
+      }
+    }
+
+    goToTitle() {
+      this.state = GM.CONFIG.STATES.TITLE;
+      this._prepareAmbientScene();
+      this._syncUI();
+    }
+
+    toggleMute() {
+      this.audio.unlock();
+      this.audio.toggleMute();
+    }
+
+    dashReadyRatio() {
+      const cd = GM.CONFIG.PLAYER.DASH_COOLDOWN;
+      return GM.utils.clamp(1 - this.player.dashCooldown / cd, 0, 1);
+    }
+
+    // =========================================================================
+    // MAIN TICK & FIXED TIMESTEP PHYSICS
+    // =========================================================================
+    _tick(dt) {
+      if (this.input.wasMutePressed()) {
+        this.toggleMute();
+      }
+
+      if (this.state === GM.CONFIG.STATES.PLAYING || this.state === GM.CONFIG.STATES.PAUSED) {
+        if (this.input.wasPausePressed()) {
+          this.togglePause();
+        }
+      }
+
+      if (this.state === GM.CONFIG.STATES.PLAYING || this.state === GM.CONFIG.STATES.GAME_OVER) {
+        if (this.input.wasRestartPressed()) {
+          this.restartCurrentLevel();
+          return;
+        }
+      }
+
+      // Live animated metronome background on title/victory/level-complete
+      if (this.state === GM.CONFIG.STATES.TITLE || this.state === GM.CONFIG.STATES.VICTORY || this.state === GM.CONFIG.STATES.LEVEL_COMPLETE) {
+        this.metronome.update(dt);
+        this._updateBeatMechanisms(dt);
+        this.particles.update(dt, this.level.worldHeight);
+        return;
+      }
+
+      if (this.state !== GM.CONFIG.STATES.PLAYING) {
+        return;
+      }
+
+      if (this.introBannerTimer > 0) {
+        this.introBannerTimer = Math.max(0, this.introBannerTimer - dt);
+      }
+
+      // Buffer edge-triggered inputs BEFORE fixed substeps
+      if (this.input.wasJumpPressed()) {
+        this.player.jumpBufferTimer = GM.CONFIG.PLAYER.JUMP_BUFFER;
+      }
+      if (this.input.wasDashPressed() && this.player.dashCooldown <= 0 && !this.player.isDashing()) {
+        this._triggerDash();
+      }
+      if (this.input.wasJumpReleased() && this.player.vy < -180 && !this.player.isDashing()) {
+        this.player.vy *= GM.CONFIG.PLAYER.JUMP_CUT;
+      }
+
+      // Fixed-timestep simulation for consistent jumps at any refresh rate
+      this._accumulator += dt;
+      while (this._accumulator >= GM.CONFIG.FIXED_DT) {
+        this._fixedUpdate(GM.CONFIG.FIXED_DT);
+        this._accumulator -= GM.CONFIG.FIXED_DT;
+        if (this.state !== GM.CONFIG.STATES.PLAYING) break;
+      }
+    }
+
+    _fixedUpdate(dt) {
+      this.metronome.update(dt);
+      this._updateBeatMechanisms(dt);
+      this._updatePlayer(dt);
+      this._checkCollectiblesAndGoal();
+      this._checkHazards();
+      this.particles.update(dt, this.level.worldHeight);
+      this.camera.update(dt, this.player, this.level.worldWidth, this.level.worldHeight);
+    }
+
+    _handleBeat(beatCount, beatInMeasure) {
+      if (this.state !== GM.CONFIG.STATES.PLAYING) return;
+
+      this.audio.playTick(beatInMeasure, this.level.index);
+      if (beatInMeasure === 0) {
+        this.camera.pulse(0.011);
+      }
+
+      // Trigger subtle steam hiss if any active vent is near camera
+      for (const v of this.level.steamVents) {
+        if (v.activeBeats.includes(beatInMeasure)) {
+          if (Math.abs(v.x - this.player.getCenterX()) < 680) {
+            this.audio.playSteam();
+          }
+          this.particles.spawnBurst(v.x + v.w * 0.5, v.y - 10, 6, {
+            color: "#ffe8d6",
+            minSpeed: 30,
+            maxSpeed: 120,
+            upwardBias: 150,
+            life: 0.45,
+          });
+        }
+      }
+    }
+
+    _updateBeatMechanisms(dt) {
+      const beatInMeasure = this.metronome.getBeatInMeasure();
+
+      // Steam vents
+      for (const v of this.level.steamVents) {
+        v.isActive = v.activeBeats.includes(beatInMeasure);
+        v.isWarning = !v.isActive && v.warnBeats.includes(beatInMeasure);
+      }
+
+      // Swinging pendulums synced to the ship's exact beat phase
+      for (const p of this.level.pendulums) {
+        const angle = this.metronome.getPendulumAngle(p.maxAngle, p.phaseOffset);
+        p.bobX = p.pivotX + Math.sin(angle) * p.length;
+        p.bobY = p.pivotY + Math.cos(angle) * p.length;
+      }
+
+      // Sliding hydraulic bulkheads
+      for (const b of this.level.bulkheads) {
+        b.isClosed = b.closedBeats.includes(beatInMeasure);
+        const targetY = b.isClosed ? b.closedY : b.openY;
+        const speed = b.isClosed ? 680 : 520;
+        b.y = GM.utils.approach(b.y, targetY, speed * dt);
+      }
+    }
+
+    _triggerDash() {
+      const P = GM.CONFIG.PLAYER;
+      const p = this.player;
+      const timing = this.metronome.evaluateTiming();
+      const moveAxis = this.input.getMoveAxis();
+      p.dashDir = moveAxis !== 0 ? moveAxis : p.facing;
+      p.facing = p.dashDir;
+      p.dashCooldown = P.DASH_COOLDOWN;
+
+      if (timing === "PERFECT") {
+        p.dashTimer = P.SYNC_DASH_DURATION;
+        p.dashIsPerfect = true;
+        p.vx = p.dashDir * P.SYNC_DASH_SPEED;
+        p.vy = 0;
+        this.combo = Math.min(8, this.combo + 1);
+        this.perfectSyncs++;
+        this.deckPerfectSyncs++;
+        const bonus = 100 * this.combo;
+        this._addScore(bonus);
+        this.audio.playDash(true);
+        this.camera.shake(4.5);
+        this.camera.pulse(0.016);
+        this.particles.spawnRing(p.getCenterX(), p.getCenterY(), "#f8dc93", 78);
+        this.particles.spawnBurst(p.getCenterX(), p.getCenterY(), 14, {
+          color: "#f8dc93",
+          minSpeed: 80,
+          maxSpeed: 240,
+          life: 0.45,
+        });
+        this.particles.spawnCallout(p.getCenterX(), p.y - 12, `PERFECT! +${bonus}`, "#f8dc93", 1.12);
+      } else {
+        p.dashTimer = P.DASH_DURATION;
+        p.dashIsPerfect = false;
+        p.vx = p.dashDir * P.DASH_SPEED;
+        p.vy = 0;
+        if (timing === "GOOD") {
+          const bonus = 35;
+          this._addScore(bonus);
+          this.particles.spawnCallout(p.getCenterX(), p.y - 10, `GOOD +${bonus}`, "#63e6d3", 0.96);
+        } else {
+          this.combo = 1;
+        }
+        this.audio.playDash(false);
+        this.particles.spawnBurst(p.getCenterX(), p.getCenterY(), 8, {
+          color: "#63e6d3",
+          minSpeed: 60,
+          maxSpeed: 150,
+          isBubble: true,
+          life: 0.42,
+        });
+      }
+    }
+
+    _updatePlayer(dt) {
+      const P = GM.CONFIG.PLAYER;
+      const p = this.player;
+
+      if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+      if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+      if (p.jumpBufferTimer > 0) p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
+
+      const moveAxis = this.input.getMoveAxis();
+      if (moveAxis !== 0 && !p.isDashing()) {
+        p.facing = moveAxis;
+      }
+
+      if (p.dashTimer > 0) {
+        p.dashTimer -= dt;
+        p.vy = 0;
+        p.vx = p.dashDir * (p.dashIsPerfect ? P.SYNC_DASH_SPEED : P.DASH_SPEED);
+        if (p.dashTimer <= 0) {
+          p.vx *= 0.56;
+          p.dashIsPerfect = false;
+        }
+      } else {
+        // Horizontal run acceleration
+        const accel = p.onGround ? P.GROUND_ACCEL : P.AIR_ACCEL;
+        const decel = p.onGround ? P.GROUND_DECEL : P.AIR_DECEL;
+        if (moveAxis !== 0) {
+          p.vx = GM.utils.approach(p.vx, moveAxis * P.RUN_SPEED, accel * dt);
+        } else {
+          p.vx = GM.utils.approach(p.vx, 0, decel * dt);
+        }
+
+        // Gravity
+        p.vy = Math.min(P.MAX_FALL, p.vy + P.GRAVITY * dt);
+      }
+
+      // Coyote time tracking
+      if (p.onGround) {
+        p.coyoteTimer = P.COYOTE_TIME;
+      } else if (p.coyoteTimer > 0) {
+        p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
+      }
+
+      // Execute buffered jump if allowed
+      if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0) {
+        const timing = this.metronome.evaluateTiming();
+        p.vy = P.JUMP_VELOCITY;
+        p.onGround = false;
+        p.coyoteTimer = 0;
+        p.jumpBufferTimer = 0;
+        p.triggerJumpSquash();
+        this.audio.playJump(timing);
+
+        if (timing === "PERFECT") {
+          this.combo = Math.min(8, this.combo + 1);
+          this.perfectSyncs++;
+          this.deckPerfectSyncs++;
+          const bonus = 50 * this.combo;
+          this._addScore(bonus);
+          this.particles.spawnRing(p.getCenterX(), p.y + p.h, "#f8dc93", 48);
+          this.particles.spawnCallout(p.getCenterX(), p.y - 8, `SYNC +${bonus}`, "#f8dc93", 0.95);
+        }
+        this.particles.spawnBurst(p.getCenterX(), p.y + p.h, 6, {
+          color: "#a8f0eb",
+          minSpeed: 30,
+          maxSpeed: 100,
+          upwardBias: 30,
+          isBubble: true,
+          life: 0.38,
+        });
+      }
+
+      // Move X & resolve solid bulkhead / wall collisions
+      p.x += p.vx * dt;
+      p.x = GM.utils.clamp(p.x, 0, this.level.worldWidth - p.w);
+      this._resolveHorizontalCollisions();
+
+      // Move Y & resolve deck/phasing platform collisions
+      const prevBottom = p.y + p.h;
+      const wasOnGround = p.onGround;
+      const impactVy = p.vy;
+      p.y += p.vy * dt;
+      p.onGround = false;
+      this._resolveVerticalCollisions(prevBottom);
+
+      if (!wasOnGround && p.onGround && impactVy > 190) {
+        p.triggerLandSquash(impactVy);
+        this.particles.spawnBurst(p.getCenterX(), p.y + p.h, 5, {
+          color: "#c8d9df",
+          minSpeed: 20,
+          maxSpeed: 80,
+          upwardBias: 20,
+          life: 0.28,
+        });
+      }
+
+      p.updateVisuals(dt);
+    }
+
+    _resolveHorizontalCollisions() {
+      const p = this.player;
+      const solidRects = this._getSolidColliders();
+      for (const r of solidRects) {
+        if (GM.utils.aabbOverlap(p, r)) {
+          if (p.vx > 0) {
+            p.x = r.x - p.w;
+            p.vx = 0;
+          } else if (p.vx < 0) {
+            p.x = r.x + r.w;
+            p.vx = 0;
+          } else {
+            // Pushed sideways by closing bulkhead
+            const pushLeft = p.getCenterX() < r.x + r.w * 0.5;
+            p.x = pushLeft ? r.x - p.w : r.x + r.w;
+          }
+        }
+      }
+    }
+
+    _resolveVerticalCollisions(prevBottom) {
+      const p = this.player;
+      const oddActive = this.metronome.isOddBeat();
+
+      // Solid timber decks & beams
+      for (const plat of this.level.platforms) {
+        if (plat.kind === "phase") {
+          const isSolid = plat.parity === "odd" ? oddActive : !oddActive;
+          if (!isSolid) continue;
+          // Phasing planks are forgiving one-way platforms from above
+          if (
+            p.vy >= 0 &&
+            p.x + p.w > plat.x + 2 &&
+            p.x < plat.x + plat.w - 2 &&
+            prevBottom <= plat.y + 12 &&
+            p.y + p.h >= plat.y
+          ) {
+            p.y = plat.y - p.h;
+            p.vy = 0;
+            p.onGround = true;
+          }
+          continue;
+        }
+
+        if (GM.utils.aabbOverlap(p, plat)) {
+          if (p.vy >= 0 && prevBottom <= plat.y + 18) {
+            p.y = plat.y - p.h;
+            p.vy = 0;
+            p.onGround = true;
+          } else if (p.vy < 0 && plat.kind === "solid") {
+            p.y = plat.y + plat.h;
+            p.vy = 0;
+          }
+        }
+      }
+
+      // Solid bulkheads vertical edge
+      for (const b of this.level.bulkheads) {
+        if (GM.utils.aabbOverlap(p, b)) {
+          if (p.vy >= 0 && prevBottom <= b.y + 14) {
+            p.y = b.y - p.h;
+            p.vy = 0;
+            p.onGround = true;
+          }
+        }
+      }
+    }
+
+    _getSolidColliders() {
+      const list = [];
+      for (const plat of this.level.platforms) {
+        if (plat.kind === "solid") {
+          list.push(plat);
+        }
+      }
+      for (const b of this.level.bulkheads) {
+        list.push(b);
+      }
+      return list;
+    }
+
+    // =========================================================================
+    // COLLECTIBLES, CHECKPOINTS, HAZARDS, & GOAL
+    // =========================================================================
+    _checkCollectiblesAndGoal() {
+      const p = this.player;
+      const cx = p.getCenterX();
+      const cy = p.getCenterY();
+
+      // Doubloons
+      for (const c of this.level.coins) {
+        if (c.collected) continue;
+        const dx = cx - c.x;
+        const dy = cy - c.y;
+        if (dx * dx + dy * dy <= 28 * 28) {
+          c.collected = true;
+          this.coinsCollected++;
+          const pts = 100 * this.combo;
+          this._addScore(pts);
+          this.audio.playCoin();
+          this.particles.spawnBurst(c.x, c.y, 10, { color: "#f7d47c", minSpeed: 50, maxSpeed: 150 });
+          this.particles.spawnCallout(c.x, c.y - 10, `+${pts}`, "#f7d47c", 0.92);
+        }
+      }
+
+      // Chronometer Relics (3 required to unlock the Extraction Bell)
+      for (const r of this.level.relics) {
+        if (r.collected) continue;
+        const dx = cx - r.x;
+        const dy = cy - r.y;
+        if (dx * dx + dy * dy <= 34 * 34) {
+          r.collected = true;
+          this.relicsCollected++;
+          this._addScore(400);
+          this.audio.playRelic();
+          this.camera.shake(4);
+          this.particles.spawnRing(r.x, r.y, "#63e6d3", 86);
+          this.particles.spawnBurst(r.x, r.y, 20, { color: "#63e6d3", minSpeed: 70, maxSpeed: 230 });
+          this.particles.spawnCallout(r.x, r.y - 18, `${r.label} FOUND!`, "#63e6d3", 1.18);
+          if (this.relicsCollected >= this.level.relics.length) {
+            this.level.goal.open = true;
+            this.particles.spawnCallout(cx, p.y - 36, "EXTRACTION BELL UNLOCKED!", "#f8dc93", 1.2);
+          }
+        }
+      }
+
+      // Checkpoints
+      for (const cp of this.level.checkpoints) {
+        if (cp.activated) continue;
+        if (Math.abs(cx - cp.x) < 38 && Math.abs(p.y + p.h - cp.y) < 70) {
+          cp.activated = true;
+          this.activeSpawn = { x: cp.x - p.w * 0.5, y: cp.y - p.h - 4 };
+          this.audio.playCheckpoint();
+          this.particles.spawnRing(cp.x, cp.y - 54, "#63e6d3", 76);
+          this.particles.spawnCallout(cp.x, cp.y - 98, "CHECKPOINT!", "#63e6d3", 1.08);
+        }
+      }
+
+      // Goal Extraction Bell Hatch
+      const g = this.level.goal;
+      if (
+        this.relicsCollected >= this.level.relics.length &&
+        Math.abs(cx - g.x) < 44 &&
+        p.y + p.h >= g.y - 110 &&
+        p.y <= g.y + 10
+      ) {
+        this._completeLevel();
+      }
+    }
+
+    _checkHazards() {
+      const p = this.player;
+
+      // Falling into the abyssal water always damages & respawns at checkpoint
+      if (p.y > this.level.worldHeight + 18) {
+        this._damagePlayer(true, "LOST TO THE ABYSS!");
+        return;
+      }
+
+      if (p.isInvulnerable()) return;
+
+      // Active steam jets
+      for (const v of this.level.steamVents) {
+        if (!v.isActive) continue;
+        const jet = { x: v.x + 2, y: v.y - v.height, w: v.w - 4, h: v.height };
+        if (GM.utils.aabbOverlap(p, jet)) {
+          this._damagePlayer(false, "SCALDED!");
+          return;
+        }
+      }
+
+      // Swinging pendulum bobs
+      for (const pend of this.level.pendulums) {
+        if (GM.utils.circleRectOverlap(pend.bobX, pend.bobY, pend.radius - 2, p.x, p.y, p.w, p.h)) {
+          this._damagePlayer(false, "STRUCK!");
+          return;
+        }
+      }
+    }
+
+    _damagePlayer(respawnAtCheckpoint, message) {
+      const p = this.player;
+      this.lives = Math.max(0, this.lives - 1);
+      this.combo = 1;
+      this.audio.playHurt();
+      this.camera.shake(10);
+      this.particles.spawnBurst(p.getCenterX(), p.getCenterY(), 18, {
+        color: "#f26a5b",
+        minSpeed: 70,
+        maxSpeed: 240,
+      });
+      this.particles.spawnCallout(p.getCenterX(), p.y - 16, message, "#f26a5b", 1.12);
+
+      if (this.lives <= 0) {
+        this._saveBestScore(this.score);
+        this.state = GM.CONFIG.STATES.GAME_OVER;
+        this._syncUI();
+        return;
+      }
+
+      if (respawnAtCheckpoint) {
+        p.reset(this.activeSpawn.x, this.activeSpawn.y);
+        p.invulnTimer = GM.CONFIG.PLAYER.INVULN_TIME + 0.35;
+      } else {
+        p.invulnTimer = GM.CONFIG.PLAYER.INVULN_TIME;
+        p.hurtFlash = 1;
+        p.vy = -340;
+        p.vx = -p.facing * 210;
+      }
+    }
+
+    _completeLevel() {
+      const lifeBonus = this.lives * 300;
+      this._addScore(lifeBonus);
+      this._saveBestScore(this.score);
+      this.audio.playLevelComplete();
+      this.particles.spawnRing(this.level.goal.x, this.level.goal.y - 54, "#f8dc93", 130);
+
+      if (this.currentLevelIndex + 1 < GM.LEVEL_COUNT) {
+        this.state = GM.CONFIG.STATES.LEVEL_COMPLETE;
+      } else {
+        this.state = GM.CONFIG.STATES.VICTORY;
+      }
+      this._syncUI();
+    }
+
+    _addScore(pts) {
+      this.score += pts;
+      this.deckScore += pts;
+    }
+
+    _syncUI() {
+      if (this.ui && this.ui.onStateChange) {
+        this.ui.onStateChange(this);
+      }
+    }
+  }
+
+  GM.Game = Game;
+})();

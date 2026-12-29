@@ -1,0 +1,334 @@
+:root {
+  --abyss-top: #04101a;
+  --abyss-bottom: #02080d;
+  --brass: #e0b45c;
+  --brass-bright: #f7d98e;
+  --brass-dark: #8c6525;
+  --seafoam: #63e6d3;
+  --danger: #ef6a5b;
+  --ink: #ecf4f6;
+  --ink-muted: #97b2be;
+  --panel-bg: rgba(7, 22, 34, 0.88);
+  --panel-border: rgba(224, 180, 92, 0.52);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 18%, #0d3247 0%, var(--abyss-top) 48%, var(--abyss-bottom) 100%);
+  color: var(--ink);
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+  user-select: none;
+}
+
+#game-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+#stage-frame {
+  position: relative;
+  width: min(100vw - 24px, calc((100vh - 24px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  max-width: 1360px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #04131f;
+  border: 2px solid rgba(224, 180, 92, 0.45);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(99, 230, 211, 0.14) inset,
+    0 0 42px rgba(24, 128, 148, 0.22);
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: auto;
+}
+
+/* Overlays */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 42%, rgba(4, 24, 38, 0.48), rgba(2, 9, 16, 0.84));
+  backdrop-filter: blur(5px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 220ms ease, visibility 220ms ease;
+}
+
+.overlay.active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.card {
+  position: relative;
+  width: min(92%, 690px);
+  padding: 28px 34px 24px;
+  text-align: center;
+  background:
+    linear-gradient(180deg, rgba(14, 37, 54, 0.94) 0%, rgba(5, 17, 27, 0.96) 100%);
+  border: 1.5px solid var(--panel-border);
+  border-radius: 16px;
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(247, 217, 142, 0.12) inset;
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 11px;
+  border: 1px solid rgba(224, 180, 92, 0.18);
+  pointer-events: none;
+}
+
+.card-compact {
+  width: min(90%, 490px);
+}
+
+.card-victory {
+  border-color: rgba(247, 217, 142, 0.78);
+  box-shadow:
+    0 18px 56px rgba(0, 0, 0, 0.72),
+    0 0 46px rgba(224, 180, 92, 0.25);
+}
+
+.crest-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.ornament {
+  color: var(--brass);
+  font-size: 11px;
+}
+
+.kicker {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--seafoam);
+  text-transform: uppercase;
+}
+
+.kicker-danger {
+  color: var(--danger);
+}
+
+.game-title {
+  margin: 4px 0 12px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(32px, 4.9vw, 56px);
+  line-height: 0.96;
+  letter-spacing: 0.06em;
+  color: #f6e7c1;
+  text-shadow:
+    0 4px 18px rgba(0, 0, 0, 0.72),
+    0 0 26px rgba(224, 180, 92, 0.3);
+}
+
+.game-title span {
+  color: var(--brass);
+  letter-spacing: 0.1em;
+}
+
+.overlay-heading {
+  margin: 6px 0 10px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(28px, 3.6vw, 40px);
+  color: var(--brass-bright);
+  letter-spacing: 0.04em;
+}
+
+.subtitle,
+.overlay-copy {
+  margin: 0 auto 18px;
+  max-width: 540px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: #c5d9e2;
+}
+
+.subtitle strong {
+  color: var(--brass-bright);
+}
+
+.controls-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  margin: 0 auto 20px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgba(3, 12, 20, 0.6);
+  border: 1px solid rgba(99, 230, 211, 0.18);
+}
+
+.ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.ctrl span {
+  margin-left: 3px;
+  color: #d7e6ec;
+  font-weight: 600;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  color: var(--brass-bright);
+  background: linear-gradient(180deg, #1b3a4f, #0d2231);
+  border: 1px solid rgba(224, 180, 92, 0.5);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.actions.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  max-width: 250px;
+  margin: 12px auto 0;
+}
+
+.btn {
+  cursor: pointer;
+  padding: 11px 24px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 9px;
+  border: 1.5px solid transparent;
+  transition: transform 120ms ease, filter 120ms ease, box-shadow 120ms ease;
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  color: #1c1304;
+  background: linear-gradient(180deg, #f6d586 0%, #cf983c 100%);
+  border-color: #fbe5a8;
+  box-shadow: 0 6px 20px rgba(224, 180, 92, 0.34);
+}
+
+.btn-secondary {
+  color: #e6f7f5;
+  background: linear-gradient(180deg, #194b63 0%, #0d2c3d 100%);
+  border-color: rgba(99, 230, 211, 0.55);
+}
+
+.btn-ghost {
+  color: var(--ink-muted);
+  background: rgba(12, 31, 46, 0.65);
+  border-color: rgba(151, 178, 190, 0.3);
+}
+
+.best-line {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  color: var(--brass);
+  text-transform: uppercase;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 16px 0 20px;
+}
+
+.stat {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(3, 13, 21, 0.62);
+  border: 1px solid rgba(224, 180, 92, 0.24);
+}
+
+.stat-label {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-bottom: 3px;
+}
+
+.stat strong {
+  font-size: 22px;
+  color: var(--brass-bright);
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+@media (max-width: 720px) {
+  .card {
+    padding: 18px 18px 16px;
+  }
+  .subtitle {
+    font-size: 12.5px;
+    margin-bottom: 12px;
+  }
+  .controls-strip {
+    gap: 6px 10px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+  }
+  .btn {
+    padding: 9px 18px;
+    font-size: 12.5px;
+  }
+}
