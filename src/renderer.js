@@ -91,7 +91,8 @@
 
       this._drawWorldHints(ctx, level, metro);
       this._drawBackProps(ctx, level, metro);
-      this._drawGoalHatch(ctx, level, metro, game.relicsCollected);
+      this._drawRiggingLinks(ctx, level, metro);
+      this._drawGoalHatch(ctx, level, metro, game.relicsCollected, game.rigsSynced);
       this._drawCheckpoints(ctx, level, metro);
       this._drawBulkheads(ctx, level, metro);
       this._drawPlatforms(ctx, level, metro);
@@ -897,7 +898,75 @@
     _drawPlatforms(ctx, level, metro) {
       const oddActive = metro.isOddBeat();
 
+      const rigMap = {};
+      for (const r of level.pendulums) rigMap[r.id] = r;
+
       for (const p of level.platforms) {
+        if (p.kind === "moving") {
+          const rig = rigMap[p.rigId];
+          const synced = rig ? rig.isSynced : true;
+          const bpm = rig ? Math.round(rig.currentBpm) : level.bpm;
+          const reqBpm = rig ? rig.targetBpm : level.bpm;
+          const tooFast = rig ? rig.currentBpm > reqBpm : false;
+          const accent = synced ? "#63e6d3" : tooFast ? "#ef6a5b" : "#f5c25b";
+          const fillCol = synced ? "#184c52" : tooFast ? "#592622" : "#5c421c";
+
+          ctx.save();
+          // Travel span rail guide behind moving platform
+          ctx.strokeStyle = synced ? "rgba(99, 230, 211, 0.34)" : "rgba(245, 194, 91, 0.28)";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(p.baseX + p.w * 0.5 - p.ampX, p.baseY + p.h * 0.5 - p.ampY);
+          ctx.lineTo(p.baseX + p.w * 0.5 + p.ampX, p.baseY + p.h * 0.5 + p.ampY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Vertical suspension rigging ropes to upper carriage pulley
+          ctx.strokeStyle = "rgba(182, 152, 98, 0.58)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(p.x + 12, p.y + 4);
+          ctx.lineTo(p.x + 12, p.y - 46);
+          ctx.moveTo(p.x + p.w - 12, p.y + 4);
+          ctx.lineTo(p.x + p.w - 12, p.y - 46);
+          ctx.stroke();
+
+          // Platform body with synced glow
+          if (synced) {
+            ctx.shadowColor = "#63e6d3";
+            ctx.shadowBlur = 12 + metro.pulse * 8;
+          }
+          ctx.fillStyle = fillCol;
+          this._roundRect(ctx, p.x, p.y, p.w, p.h, 6);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          ctx.fillStyle = accent;
+          ctx.fillRect(p.x + 2, p.y, p.w - 4, 5);
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 2.2;
+          this._roundRect(ctx, p.x, p.y, p.w, p.h, 6);
+          ctx.stroke();
+
+          // Corner brass pulley rivets
+          ctx.fillStyle = "#fff1cf";
+          ctx.fillRect(p.x + 7, p.y + 10, 4, 4);
+          ctx.fillRect(p.x + p.w - 11, p.y + 10, 4, 4);
+
+          // Live status plaque
+          ctx.font = "700 9.5px 'Trebuchet MS', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#fff7df";
+          ctx.fillText(
+            synced ? `SYNC · ${bpm}` : tooFast ? `FAST · ${bpm}` : `SLOW · ${bpm}`,
+            p.x + p.w * 0.5,
+            p.y + 16
+          );
+          ctx.restore();
+          continue;
+        }
+
         if (p.kind === "phase") {
           const isSolid = p.parity === "odd" ? oddActive : !oddActive;
           const accent = p.parity === "odd" ? "#f5c25b" : "#5fe6d3";
@@ -1166,6 +1235,50 @@
     }
 
     // =========================================================================
+    // RIGGING-BALLAST LINK CABLES (WINCH -> COUPLED MOVING PLATFORM)
+    // =========================================================================
+    _drawRiggingLinks(ctx, level, metro) {
+      const rigMap = {};
+      for (const r of level.pendulums) rigMap[r.id] = r;
+
+      ctx.save();
+      for (const plat of level.platforms) {
+        if (plat.kind !== "moving" || !plat.rigId) continue;
+        const rig = rigMap[plat.rigId];
+        if (!rig) continue;
+
+        const x1 = rig.pivotX;
+        const y1 = rig.pivotY;
+        const x2 = plat.x + plat.w * 0.5;
+        const y2 = plat.y + 4;
+        const midX = (x1 + x2) * 0.5;
+        const midY = Math.min(y1, y2) - 40;
+        const synced = rig.isSynced;
+        const tooFast = rig.currentBpm > rig.targetBpm;
+        const cableColor = synced ? "#63e6d3" : tooFast ? "#ef6a5b" : "#f5c25b";
+
+        // Outer braided cable shadow
+        ctx.strokeStyle = "rgba(18, 12, 8, 0.55)";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.quadraticCurveTo(midX, midY, x2, y2);
+        ctx.stroke();
+
+        // Pulsing energy conduit dashed line traveling at rig's LIVE BPM speed!
+        ctx.strokeStyle = cableColor;
+        ctx.globalAlpha = synced ? 0.85 : 0.68;
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([10, 10]);
+        ctx.lineDashOffset = -rig.phaseAccum * 26;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    }
+
+    // =========================================================================
     // SWINGING PENDULUM HAZARDS WITH SLIDABLE BRASS RIGGING WEIGHTS
     // =========================================================================
     _drawPendulums(ctx, level) {
@@ -1173,13 +1286,15 @@
       for (const p of level.pendulums) {
         const effLen = p.length * (p.weightRatio ?? 1);
         const angle = p.angle ?? Math.atan2(p.bobX - p.pivotX, p.bobY - p.pivotY);
-        const isSafe = (p.weightRatio ?? 1) <= PC.CLEARANCE_RATIO;
+        const isSynced = Boolean(p.isSynced);
+        const tooFast = (p.currentBpm ?? p.targetBpm) > p.targetBpm;
         const active = p.isDragging || p.isHovered || p.isFocused;
+        const stateColor = isSynced ? "#63e6d3" : tooFast ? "#ef6a5b" : "#f5c25b";
 
         ctx.save();
 
-        // Full-reach ghost danger arc when lowered / active live sweep arc at current weight position
-        ctx.strokeStyle = isSafe ? "rgba(99, 230, 211, 0.3)" : "rgba(242, 106, 91, 0.3)";
+        // Live sweep arc at current ballast position
+        ctx.strokeStyle = isSynced ? "rgba(99, 230, 211, 0.34)" : tooFast ? "rgba(239, 106, 91, 0.32)" : "rgba(245, 194, 91, 0.3)";
         ctx.lineWidth = active ? 2.5 : 2;
         ctx.setLineDash([6, 6]);
         ctx.beginPath();
@@ -1199,7 +1314,7 @@
         ctx.rotate(-angle);
 
         // Twin tension rigging guide rails flanking the track
-        ctx.strokeStyle = active ? "rgba(248, 220, 147, 0.65)" : "rgba(138, 122, 98, 0.55)";
+        ctx.strokeStyle = active ? "rgba(248, 220, 147, 0.7)" : "rgba(138, 122, 98, 0.55)";
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(-7, 14);
@@ -1219,21 +1334,40 @@
         // Inner glowing track groove from MIN_RATIO to MAX_RATIO
         const minY = p.length * PC.MIN_RATIO;
         const maxY = p.length * PC.MAX_RATIO;
-        ctx.strokeStyle = active ? "#63e6d3" : "rgba(224, 180, 92, 0.48)";
+        ctx.strokeStyle = isSynced ? "#63e6d3" : active ? "#f8dc93" : "rgba(224, 180, 92, 0.48)";
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.moveTo(0, minY);
         ctx.lineTo(0, maxY);
         ctx.stroke();
 
-        // Calibrated brass notch marks every 10% along the rigging track
+        // Calibrated brass notch marks along the rigging track
         for (let r = 0.45; r <= 1.001; r += 0.11) {
           const ny = p.length * Math.min(r, 1);
-          ctx.strokeStyle = r <= PC.CLEARANCE_RATIO ? "rgba(99, 230, 211, 0.65)" : "rgba(248, 200, 112, 0.6)";
-          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = "rgba(248, 220, 147, 0.45)";
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.moveTo(-11, ny);
-          ctx.lineTo(11, ny);
+          ctx.moveTo(-9, ny);
+          ctx.lineTo(9, ny);
+          ctx.stroke();
+        }
+
+        // === GLOWING TARGET TEMPO NOTCH BRACKET ===
+        if (typeof p.targetBpmRatio === "number") {
+          const targetY = p.length * p.targetBpmRatio;
+          ctx.fillStyle = isSynced ? "rgba(99, 230, 211, 0.35)" : "rgba(248, 220, 147, 0.25)";
+          ctx.fillRect(-16, targetY - 10, 32, 20);
+          ctx.strokeStyle = isSynced ? "#63e6d3" : "#ffe29c";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-18, targetY - 8);
+          ctx.lineTo(-12, targetY - 8);
+          ctx.lineTo(-12, targetY + 8);
+          ctx.lineTo(-18, targetY + 8);
+          ctx.moveTo(18, targetY - 8);
+          ctx.lineTo(12, targetY - 8);
+          ctx.lineTo(12, targetY + 8);
+          ctx.lineTo(18, targetY + 8);
           ctx.stroke();
         }
 
@@ -1249,11 +1383,10 @@
         // Up/Down slide chevron affordances around the weight when hovered/dragging/focused
         if (active) {
           const bobLocalY = p.length * p.weightRatio;
-          ctx.strokeStyle = p.isDragging ? "#fff5be" : "#63e6d3";
+          ctx.strokeStyle = p.isDragging ? "#fff5be" : stateColor;
           ctx.lineWidth = 2.5;
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
-          // Up chevron
           if (p.weightRatio > PC.MIN_RATIO + 0.02) {
             ctx.beginPath();
             ctx.moveTo(-7, bobLocalY - p.radius - 13);
@@ -1261,7 +1394,6 @@
             ctx.lineTo(7, bobLocalY - p.radius - 13);
             ctx.stroke();
           }
-          // Down chevron
           if (p.weightRatio < PC.MAX_RATIO - 0.02) {
             ctx.beginPath();
             ctx.moveTo(-7, bobLocalY + p.radius + 13);
@@ -1274,12 +1406,12 @@
 
         // Ceiling winch housing & pivot bolt
         ctx.fillStyle = "#3a2b1b";
-        ctx.strokeStyle = "#c99a45";
+        ctx.strokeStyle = isSynced ? "#63e6d3" : "#c99a45";
         ctx.lineWidth = 2;
         this._roundRect(ctx, p.pivotX - 24, p.pivotY - 14, 48, 22, 6);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = active ? "#63e6d3" : "#e0b45c";
+        ctx.fillStyle = stateColor;
         ctx.beginPath();
         ctx.arc(p.pivotX, p.pivotY, 8.5, 0, Math.PI * 2);
         ctx.fill();
@@ -1287,47 +1419,40 @@
         ctx.lineWidth = 1.8;
         ctx.stroke();
 
-        // Compact rigging readout badge above pivot when hovered, dragged, focused, or tuned
-        if (active || isSafe) {
-          const pct = Math.round((p.weightRatio ?? 1) * 100);
-          const label = p.isDragging
-            ? `SLIDING ${pct}%`
-            : isSafe
-              ? `${pct}% CLEARED`
-              : `${pct}% · DRAG / Q·E`;
-          ctx.font = "700 10px 'Trebuchet MS', sans-serif";
-          const tw = ctx.measureText(label).width + 16;
-          ctx.fillStyle = "rgba(5, 18, 28, 0.88)";
-          ctx.strokeStyle = isSafe ? "#63e6d3" : "#f8dc93";
-          ctx.lineWidth = 1.2;
-          this._roundRect(ctx, p.pivotX - tw * 0.5, p.pivotY - 38, tw, 18, 5);
-          ctx.fill();
-          ctx.stroke();
-          ctx.textAlign = "center";
-          ctx.fillStyle = isSafe ? "#63e6d3" : "#f8dc93";
-          ctx.fillText(label, p.pivotX, p.pivotY - 26);
-        }
+        // Always-visible compact BPM readout badge above pivot so tempo target is crystal clear
+        const curBpm = Math.round(p.currentBpm ?? p.targetBpm);
+        const dirHint = isSynced ? "✓ SYNCED" : tooFast ? "↓ SLOWER" : "↑ FASTER";
+        const label = `${curBpm}/${p.targetBpm} BPM · ${dirHint}`;
+        ctx.font = "700 10px 'Trebuchet MS', sans-serif";
+        const tw = ctx.measureText(label).width + 16;
+        ctx.fillStyle = "rgba(5, 18, 28, 0.9)";
+        ctx.strokeStyle = stateColor;
+        ctx.lineWidth = active || isSynced ? 1.8 : 1.2;
+        this._roundRect(ctx, p.pivotX - tw * 0.5, p.pivotY - 38, tw, 18, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.textAlign = "center";
+        ctx.fillStyle = stateColor;
+        ctx.fillText(label, p.pivotX, p.pivotY - 26);
 
-        // Sliding spiked brass anchor counterweight
+        // Sliding spiked brass ballast counterweight
         ctx.translate(p.bobX, p.bobY);
 
-        // Interaction halo ring
-        if (active) {
-          ctx.strokeStyle = p.isDragging ? "#fff5be" : isSafe ? "#63e6d3" : "#f8dc93";
+        if (active || isSynced) {
+          ctx.strokeStyle = p.isDragging ? "#fff5be" : stateColor;
           ctx.lineWidth = p.isDragging ? 3 : 2;
           ctx.beginPath();
           ctx.arc(0, 0, p.radius + 11, 0, Math.PI * 2);
           ctx.stroke();
         }
 
-        // Ambient danger/safe aura
-        ctx.fillStyle = isSafe ? "rgba(99, 230, 211, 0.22)" : "rgba(242, 106, 91, 0.24)";
+        ctx.fillStyle = isSynced ? "rgba(99, 230, 211, 0.24)" : tooFast ? "rgba(239, 106, 91, 0.25)" : "rgba(245, 194, 91, 0.24)";
         ctx.beginPath();
         ctx.arc(0, 0, p.radius + 8, 0, Math.PI * 2);
         ctx.fill();
 
         // Outer spikes
-        ctx.fillStyle = isSafe ? "#5fe6d3" : "#ef6a5b";
+        ctx.fillStyle = stateColor;
         for (let i = 0; i < 8; i++) {
           const a = (i * Math.PI) / 4;
           ctx.beginPath();
@@ -1338,7 +1463,6 @@
           ctx.fill();
         }
 
-        // Brass counterweight body
         const bobGrad = ctx.createRadialGradient(-6, -6, 3, 0, 0, p.radius);
         bobGrad.addColorStop(0, "#ffe4a3");
         bobGrad.addColorStop(0.6, p.isDragging ? "#d9a23f" : "#b07428");
@@ -1352,7 +1476,7 @@
         ctx.stroke();
 
         // Central sliding brass handle grip diamond
-        ctx.fillStyle = isSafe ? "#63e6d3" : "#f8dc93";
+        ctx.fillStyle = isSynced ? "#63e6d3" : "#f8dc93";
         ctx.rotate(Math.PI / 4);
         ctx.fillRect(-5, -5, 10, 10);
         ctx.strokeStyle = "#241508";
@@ -1472,10 +1596,11 @@
       }
     }
 
-    _drawGoalHatch(ctx, level, metro, relicsCollected) {
+    _drawGoalHatch(ctx, level, metro, relicsCollected, rigsSynced) {
       const g = level.goal;
       const totalRelics = level.relics.length;
-      const isOpen = relicsCollected >= totalRelics;
+      const totalRigs = level.pendulums.length;
+      const isOpen = relicsCollected >= totalRelics && rigsSynced >= totalRigs;
       const gx = g.x;
       const gy = g.y;
       const isAltar = g.style === "chronometerAltar";
@@ -1610,8 +1735,12 @@
       ctx.font = "700 11px 'Trebuchet MS', sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = isOpen ? (isAltar ? "#ffe29c" : "#63e6d3") : "#d8bd80";
+      const lockMsg =
+        relicsCollected < totalRelics
+          ? `${relicsCollected}/${totalRelics} RELICS`
+          : `SYNC RIGS ${rigsSynced}/${totalRigs}`;
       ctx.fillText(
-        isOpen ? (level.index === 0 ? "ENTER → DECK II" : "RING TO CLEAR!") : `${relicsCollected}/${totalRelics} RELICS`,
+        isOpen ? (level.index === 0 ? "ENTER → DECK II" : "RING TO CLEAR!") : lockMsg,
         gx,
         gy - 134
       );
@@ -1905,19 +2034,22 @@
       ctx.fillStyle = "#a9c4cf";
       ctx.fillText("PROGRESS", 146, 51);
 
-      // Top-center panel: 3 Relics status
-      ctx.fillStyle = "rgba(5, 18, 28, 0.72)";
-      ctx.strokeStyle = "rgba(224, 180, 92, 0.45)";
-      this._roundRect(ctx, this.W * 0.5 - 92, 16, 184, 52, 10);
+      // Top-center panel: 3 Relics & Ballast Rig Sync status
+      const totalRigs = level.pendulums.length;
+      const allRigsSynced = game.rigsSynced >= totalRigs;
+      ctx.fillStyle = "rgba(5, 18, 28, 0.74)";
+      ctx.strokeStyle = allRigsSynced ? "rgba(99, 230, 211, 0.65)" : "rgba(224, 180, 92, 0.45)";
+      this._roundRect(ctx, this.W * 0.5 - 148, 16, 296, 56, 10);
       ctx.fill();
       ctx.stroke();
+
       ctx.font = "700 10px 'Trebuchet MS', sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = "#f8dc93";
-      ctx.fillText("CHRONOMETER RELICS", this.W * 0.5, 32);
+      ctx.fillText("RELICS", this.W * 0.5 - 66, 32);
       for (let i = 0; i < level.relics.length; i++) {
-        const rx = this.W * 0.5 + (i - 1) * 34;
-        const ry = 50;
+        const rx = this.W * 0.5 - 66 + (i - 1) * 32;
+        const ry = 51;
         const got = level.relics[i].collected;
         this._drawGear(
           ctx,
@@ -1929,6 +2061,21 @@
           got ? "#63e6d3" : "rgba(224, 180, 92, 0.25)"
         );
       }
+
+      // Vertical divider
+      ctx.strokeStyle = "rgba(224, 180, 92, 0.25)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(this.W * 0.5 + 8, 24);
+      ctx.lineTo(this.W * 0.5 + 8, 64);
+      ctx.stroke();
+
+      // Ballast Rig Sync Counter
+      ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#f5c25b";
+      ctx.fillText(`RIGS SYNC (${level.bpm} BPM)`, this.W * 0.5 + 78, 32);
+      ctx.font = "700 17px Georgia, serif";
+      ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#f8dc93";
+      ctx.fillText(`${game.rigsSynced} / ${totalRigs}`, this.W * 0.5 + 78, 57);
 
       // Top-right panel: Score, Combo, Mute hint
       ctx.textAlign = "right";

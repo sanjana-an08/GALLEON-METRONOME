@@ -17,9 +17,15 @@ Open `index.html` directly in any modern browser (classic ordered scripts are us
 | Pause / Resume | `P` or `Esc` | — |
 | Restart Current Deck | `R` | — |
 
+## Rigging-Ballast Metronome System
+- Every swinging pendulum acts as a **Ballast Rig** linked via a pulsing rigging cable to a **moving carriage platform**.
+- Slide the brass ballast weight **UP** (`Q` / drag up) to **speed up BPM** or **DOWN** (`E` / drag down) to **slow down BPM**, locking it into the glowing golden target notch (`±6 BPM` tolerance with gentle magnetic detent snap).
+- Synchronized rigs phase-lock their coupled platforms to the ship's required tempo, turn seafoam-emerald, and award a `+200` `TEMPO SYNCED!` bonus.
+- Both **all 3 Chronometer Relics** and **all Ballast Rigs synchronized** are required to unlock each deck's Extraction Bell Hatch.
+
 ## Two-Level Progression
-1. **Deck I — The Flooded Gun Deck (`84 BPM`)**: Introduces beat-phasing oak planks (odd beats `1·3` vs even beats `2·4`), telegraphing steam vents, a swinging anchor pendulum, and a mid-ship Checkpoint Bell. Collect **3 Chronometer Relics** to open the Extraction Hatch.
-2. **Deck II — The Chronometer Core (`112 BPM`)**: Raises the tempo with beat-driven sliding brass bulkheads, twin opposite-phase pendulums, tighter phasing gauntlets, and the Grand Extraction Bell finale.
+1. **Deck I — The Flooded Gun Deck (`84 BPM`)**: Sync `2` ballast rigs (one starting slow at `~63 BPM`, one fast at `~118 BPM`) to lock their coupled platforms to `84 BPM` and gather 3 relics.
+2. **Deck II — The Chronometer Core (`112 BPM`)**: Sync `3` ballast rigs across twin pendulum galleries and bulkheads to align the moving ironwood carriages to `112 BPM` and unlock the Grand Chronometer Altar.
 
 ## Project Structure
 ```text

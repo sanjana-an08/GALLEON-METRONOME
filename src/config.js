@@ -42,17 +42,18 @@
       GOOD_WINDOW: 0.215,
     },
 
-    // Slidable pendulum weight rigging tuning
+    // Slidable pendulum weight rigging-ballast metronome tuning
     PENDULUM: {
       MIN_RATIO: 0.42,
       MAX_RATIO: 1.0,
       KEY_SLIDE_SPEED: 0.78, // ratio units per second while holding Q/E
-      WHEEL_STEP: 0.085,
+      WHEEL_STEP: 0.065,
       SPRING_SPEED: 14, // smooth damped glide toward targetRatio
-      CLEARANCE_RATIO: 0.74, // threshold where bob lifts safely above diver head
-      GRAB_RADIUS: 42, // forgiving pointer hit radius on weight
-      ROD_GRAB_DIST: 24, // hit distance along pendulum rod track
-      FOCUS_MAX_DIST: 560, // distance for keyboard Q/E auto-targeting
+      SNAP_TOLERANCE: 0.026, // gentle magnetic detent onto target BPM notch
+      BPM_TOLERANCE: 6, // +/- BPM window considered IN SYNC with required tempo
+      GRAB_RADIUS: 44, // forgiving pointer hit radius on weight
+      ROD_GRAB_DIST: 26, // hit distance along pendulum rod track
+      FOCUS_MAX_DIST: 760, // generous distance for keyboard Q/E auto-targeting
     },
 
     COLORS: {

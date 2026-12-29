@@ -29,6 +29,7 @@
       this.perfectSyncs = 0;
       this.deckPerfectSyncs = 0;
       this.relicsCollected = 0;
+      this.rigsSynced = 0;
       this.coinsCollected = 0;
       this.bestScore = this._loadBestScore();
       this.introBannerTimer = 0;
@@ -113,6 +114,7 @@
       this.deckPerfectSyncs = 0;
       this.combo = 1;
       this.relicsCollected = 0;
+      this.rigsSynced = 0;
       this.coinsCollected = 0;
       if (resetTotals && this.currentLevelIndex === 0) {
         this.score = 0;
@@ -283,18 +285,39 @@
         v.isWarning = !v.isActive && v.warnBeats.includes(beatInMeasure);
       }
 
-      // Swinging pendulums synced to the ship's exact beat phase with smooth sliding weights
+      // Swinging ballast rigs driven by their LIVE individual BPM tempo!
       const PC = GM.CONFIG.PENDULUM;
       const damp = dt > 0 ? 1 - Math.exp(-PC.SPRING_SPEED * dt) : 1;
+      const rigById = {};
+      let syncedCount = 0;
+
       for (const p of this.level.pendulums) {
-        const angle = this.metronome.getPendulumAngle(p.maxAngle, p.phaseOffset);
-        p.angle = angle;
+        rigById[p.id] = p;
 
         // Smooth damped spring interpolation toward targetRatio
         p.weightRatio = GM.utils.lerp(p.weightRatio, p.targetRatio, damp);
         if (Math.abs(p.weightRatio - p.targetRatio) < 0.001) {
           p.weightRatio = p.targetRatio;
         }
+
+        // Compute live BPM from ballast position (higher weight = faster BPM)
+        p.currentBpm = GM.utils.ballastRatioToBpm(p.weightRatio, p.bpmMin, p.bpmMax);
+        const diffBpm = Math.abs(p.currentBpm - p.targetBpm);
+        const wasSynced = p.isSynced;
+        p.isSynced = diffBpm <= PC.BPM_TOLERANCE;
+        if (p.isSynced) syncedCount++;
+
+        // Advance pendulum phase at its live BPM (smoothly locks to ship metronome when synced!)
+        if (p.isSynced) {
+          const targetPhase = this.metronome.beatFloat + p.phaseOffset;
+          const phaseErr = targetPhase - p.phaseAccum;
+          p.phaseAccum += (p.currentBpm / 60) * dt + phaseErr * Math.min(1, dt * 3.5);
+        } else {
+          p.phaseAccum += (p.currentBpm / 60) * dt;
+        }
+
+        const angle = Math.cos(Math.PI * p.phaseAccum) * p.maxAngle;
+        p.angle = angle;
 
         const effectiveLength = p.length * p.weightRatio;
         p.bobX = p.pivotX + Math.sin(angle) * effectiveLength;
@@ -317,19 +340,38 @@
           }
         }
 
-        // First-time bonus when raising a rigging weight safely into the cleared zone
-        if (
-          this.state === GM.CONFIG.STATES.PLAYING &&
-          !p.tunedAwarded &&
-          p.weightRatio <= PC.CLEARANCE_RATIO
-        ) {
-          p.tunedAwarded = true;
-          const bonus = 150;
-          this._addScore(bonus);
+        // First-time reward when ballast weight locks into the required ship tempo!
+        if (this.state === GM.CONFIG.STATES.PLAYING && p.isSynced && !wasSynced) {
           this.audio.playTunedChime();
-          this.particles.spawnRing(p.bobX, p.bobY, "#63e6d3", 68);
-          this.particles.spawnCallout(p.bobX, p.bobY - 26, `RIGGING CLEARED +${bonus}`, "#63e6d3", 1.05);
+          this.particles.spawnRing(p.bobX, p.bobY, "#63e6d3", 76);
+          if (!p.syncAwarded) {
+            p.syncAwarded = true;
+            const bonus = 200;
+            this._addScore(bonus);
+            this.particles.spawnCallout(p.bobX, p.bobY - 28, `TEMPO SYNCED! +${bonus}`, "#63e6d3", 1.12);
+          } else {
+            this.particles.spawnCallout(p.bobX, p.bobY - 28, `${p.targetBpm} BPM LOCKED`, "#63e6d3", 0.96);
+          }
         }
+      }
+
+      this.rigsSynced = syncedCount;
+      this.level.goal.open =
+        this.relicsCollected >= this.level.relics.length &&
+        this.rigsSynced >= this.level.pendulums.length;
+
+      // Update moving rigging platforms coupled directly to their ballast rig's live phase & BPM
+      for (const plat of this.level.platforms) {
+        if (plat.kind !== "moving") continue;
+        plat.prevX = plat.x;
+        plat.prevY = plat.y;
+        const rig = rigById[plat.rigId];
+        const phase = rig ? rig.phaseAccum + plat.phaseOffset : this.metronome.beatFloat + plat.phaseOffset;
+        const wave = Math.sin(Math.PI * 0.5 * phase);
+        plat.x = plat.baseX + plat.ampX * wave;
+        plat.y = plat.baseY + plat.ampY * wave;
+        plat.dx = plat.x - plat.prevX;
+        plat.dy = plat.y - plat.prevY;
       }
 
       // Sliding hydraulic bulkheads
@@ -424,7 +466,12 @@
       if (this.draggingPendulum) {
         const dp = this.draggingPendulum;
         dp.isDragging = true;
-        dp.targetRatio = this._projectRatioOntoRod(dp, worldX, worldY);
+        let nextRatio = this._projectRatioOntoRod(dp, worldX, worldY);
+        // Gentle magnetic detent snap when close to required tempo notch
+        if (Math.abs(nextRatio - dp.targetBpmRatio) <= PC.SNAP_TOLERANCE) {
+          nextRatio = dp.targetBpmRatio;
+        }
+        dp.targetRatio = nextRatio;
         this.input.setCursor("grabbing");
       } else if (hovered) {
         this.input.setCursor("grab");
@@ -463,23 +510,28 @@
       if (activeTarget) {
         activeTarget.isFocused = true;
 
-        // Keyboard Q (up / shorter) & E (down / longer)
+        // Keyboard Q (up / faster) & E (down / slower)
         const slideAxis = this.input.getSlideAxis();
         if (slideAxis !== 0 && !activeTarget.isDragging) {
-          activeTarget.targetRatio = GM.utils.clamp(
+          let nextRatio = GM.utils.clamp(
             activeTarget.targetRatio + slideAxis * PC.KEY_SLIDE_SPEED * dt,
             PC.MIN_RATIO,
             PC.MAX_RATIO
           );
+          activeTarget.targetRatio = nextRatio;
         }
 
         // Mouse wheel smooth notch nudge
         if (this.input.wheelDelta !== 0) {
-          activeTarget.targetRatio = GM.utils.clamp(
+          let nextRatio = GM.utils.clamp(
             activeTarget.targetRatio + this.input.wheelDelta * PC.WHEEL_STEP,
             PC.MIN_RATIO,
             PC.MAX_RATIO
           );
+          if (Math.abs(nextRatio - activeTarget.targetBpmRatio) <= PC.SNAP_TOLERANCE) {
+            nextRatio = activeTarget.targetBpmRatio;
+          }
+          activeTarget.targetRatio = nextRatio;
         }
       }
     }
@@ -609,6 +661,11 @@
       }
 
       // Move X & resolve solid bulkhead / wall collisions
+      if (p.ridingPlatform) {
+        p.x += p.ridingPlatform.dx;
+        p.y += p.ridingPlatform.dy;
+        p.ridingPlatform = null;
+      }
       p.x += p.vx * dt;
       p.x = GM.utils.clamp(p.x, 0, this.level.worldWidth - p.w);
       this._resolveHorizontalCollisions();
@@ -659,8 +716,24 @@
       const p = this.player;
       const oddActive = this.metronome.isOddBeat();
 
-      // Solid timber decks & beams
+      // Solid timber decks, beams, phasing planks, & coupled moving rigging platforms
       for (const plat of this.level.platforms) {
+        if (plat.kind === "moving") {
+          if (
+            p.vy >= 0 &&
+            p.x + p.w > plat.x + 2 &&
+            p.x < plat.x + plat.w - 2 &&
+            prevBottom <= plat.y + 14 + Math.abs(plat.dy) &&
+            p.y + p.h >= plat.y
+          ) {
+            p.y = plat.y - p.h;
+            p.vy = 0;
+            p.onGround = true;
+            p.ridingPlatform = plat;
+          }
+          continue;
+        }
+
         if (plat.kind === "phase") {
           const isSolid = plat.parity === "odd" ? oddActive : !oddActive;
           if (!isSolid) continue;
@@ -754,9 +827,11 @@
           this.particles.spawnRing(r.x, r.y, "#63e6d3", 86);
           this.particles.spawnBurst(r.x, r.y, 20, { color: "#63e6d3", minSpeed: 70, maxSpeed: 230 });
           this.particles.spawnCallout(r.x, r.y - 18, `${r.label} FOUND!`, "#63e6d3", 1.18);
-          if (this.relicsCollected >= this.level.relics.length) {
+          if (this.relicsCollected >= this.level.relics.length && this.rigsSynced >= this.level.pendulums.length) {
             this.level.goal.open = true;
             this.particles.spawnCallout(cx, p.y - 36, "EXTRACTION BELL UNLOCKED!", "#f8dc93", 1.2);
+          } else if (this.relicsCollected >= this.level.relics.length) {
+            this.particles.spawnCallout(cx, p.y - 36, "SYNC ALL BALLAST RIGS!", "#f5c25b", 1.12);
           }
         }
       }
@@ -773,10 +848,11 @@
         }
       }
 
-      // Goal Extraction Bell Hatch
+      // Goal Extraction Bell Hatch (requires ALL 3 Relics AND ALL Ballast Rigs synced!)
       const g = this.level.goal;
       if (
         this.relicsCollected >= this.level.relics.length &&
+        this.rigsSynced >= this.level.pendulums.length &&
         Math.abs(cx - g.x) < 44 &&
         p.y + p.h >= g.y - 110 &&
         p.y <= g.y + 10

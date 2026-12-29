@@ -62,5 +62,19 @@
       if (total >= 1650) return "B";
       return "C";
     },
+
+    // Convert ballast weightRatio [MIN_RATIO..MAX_RATIO] -> BPM (higher weight = faster BPM)
+    ballastRatioToBpm(ratio, bpmMin, bpmMax) {
+      const PC = GM.CONFIG.PENDULUM;
+      const t = GM.utils.clamp((ratio - PC.MIN_RATIO) / (PC.MAX_RATIO - PC.MIN_RATIO), 0, 1);
+      return GM.utils.lerp(bpmMax, bpmMin, t);
+    },
+
+    // Inverse: target BPM -> exact ballast notch ratio along the rigging rod
+    bpmToBallastRatio(bpm, bpmMin, bpmMax) {
+      const PC = GM.CONFIG.PENDULUM;
+      const t = GM.utils.clamp((bpmMax - bpm) / (bpmMax - bpmMin), 0, 1);
+      return GM.utils.lerp(PC.MIN_RATIO, PC.MAX_RATIO, t);
+    },
   };
 })();

@@ -33,6 +33,7 @@
       this.squashY = 1;
       this.afterimages = [];
       this.hurtFlash = 0;
+      this.ridingPlatform = null;
     }
 
     getCenterX() {
