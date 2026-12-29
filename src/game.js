@@ -846,17 +846,33 @@
         const pushLeft = p.getCenterX() < r.x + r.w * 0.5;
         if (p.vx > 0 && p.x < r.x) {
           p.x = r.x - p.w;
-          p.vx = 0;
+          p.vx = r.isObstacle ? -140 : 0;
         } else if (p.vx < 0 && p.x + p.w > r.x + r.w) {
           p.x = r.x + r.w;
-          p.vx = 0;
+          p.vx = r.isObstacle ? 140 : 0;
         } else {
           // Closing bulkhead or corner push — cleanly eject to nearest clear side
           p.x = pushLeft ? r.x - p.w : r.x + r.w;
-          p.vx = 0;
+          p.vx = r.isObstacle ? (pushLeft ? -140 : 140) : 0;
           if (r.isBulkhead && r.isClosed && !p.isInvulnerable()) {
             const nx = pushLeft ? -1 : 1;
             this._damagePlayer(false, "CRUSHED!", { vx: nx * 240, vy: -220 });
+          }
+        }
+
+        // Gentle teaching feedback when bumping a stationary cannon ballast obstacle
+        if (r.isObstacle && p.bumperCooldown <= 0) {
+          p.bumperCooldown = 0.28;
+          this.audio.playBumperClink();
+          this.particles.spawnBurst(
+            pushLeft ? r.x : r.x + r.w,
+            r.y + r.h * 0.5,
+            6,
+            { color: "#f5c25b", minSpeed: 35, maxSpeed: 105, life: 0.3 }
+          );
+          if (!r.ref.hintShown) {
+            r.ref.hintShown = true;
+            this.particles.spawnCallout(r.x + r.w * 0.5, r.y - 16, "HOP OVER BALLAST!", "#f8dc93", 0.96);
           }
         }
       }
@@ -950,17 +966,51 @@
           }
         }
       }
+
+      // Stationary cannon ballast stacks & platform boundary bumper posts (standable on top!)
+      for (const ob of this.level.obstacles || []) {
+        if (
+          p.vy >= 0 &&
+          p.x + p.w > ob.x + 2 &&
+          p.x < ob.x + ob.w - 2 &&
+          prevBottom <= ob.y + 14 &&
+          p.y + p.h >= ob.y
+        ) {
+          p.y = ob.y - p.h;
+          p.vy = 0;
+          p.onGround = true;
+        }
+      }
+      for (const bd of this.level.boundaries || []) {
+        if (
+          p.vy >= 0 &&
+          p.x + p.w > bd.x + 2 &&
+          p.x < bd.x + bd.w - 2 &&
+          prevBottom <= bd.y + 14 &&
+          p.y + p.h >= bd.y
+        ) {
+          p.y = bd.y - p.h;
+          p.vy = 0;
+          p.onGround = true;
+        }
+      }
     }
 
     _getSolidColliders() {
       const list = [];
       for (const plat of this.level.platforms) {
         if (plat.kind === "solid") {
-          list.push({ x: plat.x, y: plat.y, w: plat.w, h: plat.h, isDeck: true, isBulkhead: false });
+          list.push({ x: plat.x, y: plat.y, w: plat.w, h: plat.h, isDeck: true, isBulkhead: false, isObstacle: false });
         }
       }
       for (const b of this.level.bulkheads) {
-        list.push({ x: b.x, y: b.y, w: b.w, h: b.h, isDeck: false, isBulkhead: true, isClosed: b.isClosed });
+        list.push({ x: b.x, y: b.y, w: b.w, h: b.h, isDeck: false, isBulkhead: true, isClosed: b.isClosed, isObstacle: false });
+      }
+      for (const ob of this.level.obstacles || []) {
+        list.push({ x: ob.x, y: ob.y, w: ob.w, h: ob.h, isDeck: false, isBulkhead: false, isObstacle: true, ref: ob });
+      }
+      for (const bd of this.level.boundaries || []) {
+        list.push({ x: bd.x, y: bd.y, w: bd.w, h: bd.h, isDeck: false, isBulkhead: false, isObstacle: false });
       }
       return list;
     }

@@ -44,9 +44,21 @@
         { x: 900, y: 505, w: 340, h: 215, kind: "solid", role: "targetDeck" },
       ];
 
-      // Zero hazards/obstacles on beginner Level 1
+      // Zero harsh hazards on beginner Level 1; introduce simple stationary cannon ballast & edge boundaries
       const steamVents = [];
       const bulkheads = [];
+
+      // Stationary iron cannon ballast stacks resting on deck cradles (jump cleanly over!)
+      const obstacles = [
+        { id: "ob_l1_1", x: 270, y: 498, w: 48, h: 32, kind: "cannonBallast", label: "BALLAST" },
+        { id: "ob_l1_2", x: 948, y: 475, w: 44, h: 30, kind: "cannonBallast", label: "BALLAST" },
+      ];
+
+      // Physical platform boundary bumper posts preventing accidental walk-offs on outer edges
+      const boundaries = [
+        { x: 40, y: 468, w: 18, h: 62, side: "left" },
+        { x: 1222, y: 443, w: 18, h: 62, side: "right" },
+      ];
 
       // ONE pendulum ballast mechanism controlling the conveyor lane tempo
       const pendulums = [
@@ -84,9 +96,12 @@
       const relics = [];
 
       const coins = [
-        { x: 255, y: 472, collected: false },
+        // Guiding arc over the first stationary cannon ballast
+        { x: 294, y: 444, collected: false },
+        // Guiding arc along the conveyor lane
         ...buildDoubloonArc(590, 476, 820, 476, 3, 28),
-        { x: 960, y: 452, collected: false },
+        // Guiding coin perched over the target platform ballast
+        { x: 970, y: 424, collected: false },
       ];
 
       const checkpoints = [];
@@ -97,13 +112,12 @@
         { type: "ropeSpan", x1: 220, y1: 185, x2: 405, y2: 195, sag: 28, kind: "hemp" },
         { type: "ropeSpan", x1: 405, y1: 195, x2: 1070, y2: 350, sag: 56, kind: "hemp" },
         { type: "railing", x: 64, y: 530, w: 130, style: "wood" },
-        { type: "railing", x: 1130, y: 505, w: 90, style: "wood" },
+        { type: "railing", x: 1126, y: 505, w: 92, style: "wood" },
         { type: "shipWheel", x: 145, y: 530, r: 36 },
-        { type: "barrel", x: 278, y: 530 },
         { type: "porthole", x: 165, y: 605, r: 22 },
         { type: "porthole", x: 380, y: 605, r: 22 },
         { type: "porthole", x: 1070, y: 585, r: 24 },
-        { type: "coral", x: 938, y: 505, color: "#58e0c9" },
+        { type: "coral", x: 920, y: 505, color: "#58e0c9" },
         { type: "lantern", x: 1070, y: 205, length: 92, style: "brass" },
       ];
 
@@ -140,12 +154,15 @@
         steamVents,
         pendulums,
         bulkheads,
+        obstacles,
+        boundaries,
         relics,
         coins,
         checkpoints,
         props,
         hints: [
-          { x: 185, y: 422, text: "A / D MOVE  ·  SPACE JUMP" },
+          { x: 180, y: 422, text: "A / D MOVE  ·  SPACE JUMP" },
+          { x: 294, y: 392, text: "HOP OVER BALLAST" },
           { x: 405, y: 128, text: "SLIDE WEIGHT TO MATCH 84 BPM" },
           { x: 705, y: 416, text: "CONVEYOR CADENCE" },
           { x: 1070, y: 325, text: "TARGET PLATFORM" },
@@ -266,6 +283,15 @@
           isClosed: false,
           openRatio: 1,
         },
+      ];
+
+      const obstacles = [
+        { id: "ob_l2_1", x: 255, y: 548, w: 46, h: 32, kind: "cannonBallast", label: "BALLAST" },
+      ];
+
+      const boundaries = [
+        { x: 0, y: 518, w: 18, h: 62, side: "left" },
+        { x: 3642, y: 328, w: 18, h: 62, side: "right" },
       ];
 
       const steamVents = [
@@ -460,6 +486,8 @@
         steamVents,
         pendulums,
         bulkheads,
+        obstacles,
+        boundaries,
         relics,
         coins,
         checkpoints,

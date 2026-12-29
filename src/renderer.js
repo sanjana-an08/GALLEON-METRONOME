@@ -96,6 +96,8 @@
       this._drawCheckpoints(ctx, level, metro);
       this._drawBulkheads(ctx, level, metro);
       this._drawPlatforms(ctx, level, metro);
+      this._drawBoundaries(ctx, level);
+      this._drawObstacles(ctx, level, metro);
       this._drawFrontProps(ctx, level, metro);
       this._drawSteamVents(ctx, level, metro);
       this._drawPendulums(ctx, level, metro);
@@ -690,6 +692,90 @@
           ctx.fill();
           ctx.restore();
         }
+      }
+    }
+
+    // =========================================================================
+    // PLATFORM BOUNDARY BUMPER POSTS
+    // =========================================================================
+    _drawBoundaries(ctx, level) {
+      if (!level.boundaries) return;
+      for (const bd of level.boundaries) {
+        ctx.save();
+        // Sturdy timber post with brass cap & striped caution band
+        ctx.fillStyle = "#5c3b1e";
+        this._roundRect(ctx, bd.x, bd.y, bd.w, bd.h, 4);
+        ctx.fill();
+        ctx.strokeStyle = "#261608";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Diagonal amber caution stripe near mid-post
+        ctx.fillStyle = "#f5c25b";
+        ctx.fillRect(bd.x + 2, bd.y + 18, bd.w - 4, 8);
+        ctx.fillRect(bd.x + 2, bd.y + 34, bd.w - 4, 6);
+
+        // Rounded brass finial cap
+        ctx.fillStyle = "#f0c869";
+        this._roundRect(ctx, bd.x - 2, bd.y - 4, bd.w + 4, 9, 4);
+        ctx.fill();
+        ctx.strokeStyle = "#261608";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // STATIONARY CANNON BALLAST OBSTACLES
+    // =========================================================================
+    _drawObstacles(ctx, level, metro) {
+      if (!level.obstacles) return;
+      for (const ob of level.obstacles) {
+        ctx.save();
+        const cx = ob.x + ob.w * 0.5;
+        const baseY = ob.y + ob.h;
+
+        // Subtle glowing amber caution underline on deck
+        const pulse = 0.32 + Math.sin(metro.totalTime * 4 + ob.x * 0.05) * 0.14;
+        ctx.fillStyle = `rgba(245, 194, 91, ${pulse})`;
+        ctx.fillRect(ob.x - 6, baseY - 3, ob.w + 12, 4);
+
+        // Sturdy timber & brass ballast cradle
+        ctx.fillStyle = "#5c3d22";
+        this._roundRect(ctx, ob.x, baseY - 9, ob.w, 9, 3);
+        ctx.fill();
+        ctx.strokeStyle = "#d4a44d";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Stacked pyramid of heavy cast-iron cannonballs (3 base? 2 base + 1 top)
+        const r = Math.min(11, ob.w * 0.24);
+        const balls = [
+          { x: cx - r * 0.95, y: baseY - 9 - r * 0.78 },
+          { x: cx + r * 0.95, y: baseY - 9 - r * 0.78 },
+          { x: cx, y: baseY - 9 - r * 2.2 },
+        ];
+        for (const b of balls) {
+          const bGrad = ctx.createRadialGradient(b.x - 3, b.y - 3, 2, b.x, b.y, r);
+          bGrad.addColorStop(0, "#7c8894");
+          bGrad.addColorStop(0.45, "#3a434c");
+          bGrad.addColorStop(1, "#161b20");
+          ctx.fillStyle = bGrad;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#0e1216";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Crisp tiny "JUMP" arrow dot cue above obstacle
+        ctx.font = "700 8.5px 'Trebuchet MS', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffe29c";
+        ctx.fillText("▲", cx, ob.y - 6);
+        ctx.restore();
       }
     }
 
