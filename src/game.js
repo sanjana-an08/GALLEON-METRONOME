@@ -31,6 +31,10 @@
       this.relicsCollected = 0;
       this.rigsSynced = 0;
       this.coinsCollected = 0;
+      this.elapsedTime = 0;
+      this.totalElapsedTime = 0;
+      this.activations = 0;
+      this.deckActivations = 0;
       this.bestScore = this._loadBestScore();
       this.introBannerTimer = 0;
 
@@ -98,6 +102,8 @@
       this.audio.unlock();
       this.score = 0;
       this.perfectSyncs = 0;
+      this.totalElapsedTime = 0;
+      this.activations = 0;
       this.loadLevel(levelIndex, true);
     }
 
@@ -116,9 +122,13 @@
       this.relicsCollected = 0;
       this.rigsSynced = 0;
       this.coinsCollected = 0;
+      this.elapsedTime = 0;
+      this.deckActivations = 0;
       if (resetTotals && this.currentLevelIndex === 0) {
         this.score = 0;
         this.perfectSyncs = 0;
+        this.totalElapsedTime = 0;
+        this.activations = 0;
       }
 
       this.metronome.setBpm(this.level.bpm);
@@ -138,7 +148,45 @@
       // Remove current deck's points before resetting deck
       this.score = Math.max(0, this.score - this.deckScore);
       this.perfectSyncs = Math.max(0, this.perfectSyncs - this.deckPerfectSyncs);
+      this.activations = Math.max(0, this.activations - this.deckActivations);
+      this.totalElapsedTime = Math.max(0, this.totalElapsedTime - this.elapsedTime);
       this.loadLevel(this.currentLevelIndex, false);
+    }
+
+    openRestartScreen() {
+      if (this.state === GM.CONFIG.STATES.PLAYING || this.state === GM.CONFIG.STATES.PAUSED) {
+        this.state = GM.CONFIG.STATES.RESTART;
+        this._syncUI();
+      }
+    }
+
+    cancelRestartScreen() {
+      if (this.state === GM.CONFIG.STATES.RESTART) {
+        this.state = GM.CONFIG.STATES.PLAYING;
+        this._syncUI();
+      }
+    }
+
+    getSyncProgress() {
+      const rigs = this.level.pendulums;
+      if (!rigs || rigs.length === 0) return 1;
+      let sum = 0;
+      for (const r of rigs) {
+        if (r.isSynced) {
+          sum += 1;
+        } else {
+          const maxRange = Math.max(1, r.bpmMax - r.bpmMin);
+          const err = Math.abs((r.currentBpm ?? r.bpmMin) - r.targetBpm);
+          sum += GM.utils.clamp(1 - err / (maxRange * 0.6), 0, 0.96);
+        }
+      }
+      return GM.utils.clamp(sum / rigs.length, 0, 1);
+    }
+
+    _registerActivation() {
+      if (this.state !== GM.CONFIG.STATES.PLAYING) return;
+      this.activations++;
+      this.deckActivations++;
     }
 
     nextLevel() {
@@ -187,10 +235,17 @@
         if (this.input.wasPausePressed()) {
           this.togglePause();
         }
+      } else if (this.state === GM.CONFIG.STATES.RESTART && this.input.wasPausePressed()) {
+        this.cancelRestartScreen();
+        return;
       }
 
-      if (this.state === GM.CONFIG.STATES.PLAYING || this.state === GM.CONFIG.STATES.GAME_OVER) {
-        if (this.input.wasRestartPressed()) {
+      if (this.input.wasRestartPressed()) {
+        if (this.state === GM.CONFIG.STATES.PLAYING || this.state === GM.CONFIG.STATES.PAUSED) {
+          this.openRestartScreen();
+          return;
+        }
+        if (this.state === GM.CONFIG.STATES.GAME_OVER) {
           this.restartCurrentLevel();
           return;
         }
@@ -242,6 +297,8 @@
     }
 
     _fixedUpdate(dt) {
+      this.elapsedTime += dt;
+      this.totalElapsedTime += dt;
       this.metronome.update(dt);
       this._updateBeatMechanisms(dt);
       this._updatePlayer(dt);
@@ -342,6 +399,7 @@
 
         // First-time reward when ballast weight locks into the required ship tempo!
         if (this.state === GM.CONFIG.STATES.PLAYING && p.isSynced && !wasSynced) {
+          this._registerActivation();
           this.audio.playTunedChime();
           this.particles.spawnRing(p.bobX, p.bobY, "#63e6d3", 76);
           if (!p.syncAwarded) {
@@ -435,18 +493,31 @@
         p.isFocused = false;
       }
 
-      // Check HUD top-right mute badge click (1044..1262, 16..82)
-      const overHudMute =
-        this.input.pointerInside &&
-        this.input.pointerX >= GM.CONFIG.LOGICAL_WIDTH - 236 &&
-        this.input.pointerX <= GM.CONFIG.LOGICAL_WIDTH - 18 &&
-        this.input.pointerY >= 16 &&
-        this.input.pointerY <= 82;
+      // Check HUD top-right quick buttons: Pause [II], Restart [↻], Audio [♪]
+      // Panel spans x: 938..1264, y: 12..84
+      const pxHUD = this.input.pointerX;
+      const pyHUD = this.input.pointerY;
+      const inBtnRow = this.input.pointerInside && pyHUD >= 50 && pyHUD <= 78;
+      const overPauseBtn = inBtnRow && pxHUD >= 1152 && pxHUD <= 1184;
+      const overRestartBtn = inBtnRow && pxHUD >= 1190 && pxHUD <= 1222;
+      const overMuteBtn = inBtnRow && pxHUD >= 1228 && pxHUD <= 1260;
 
-      if (overHudMute && this.input.pointerJustPressed) {
-        this.toggleMute();
-        this.input.setCursor("pointer");
-        return;
+      if (this.input.pointerJustPressed) {
+        if (overPauseBtn) {
+          this.togglePause();
+          this.input.setCursor("pointer");
+          return;
+        }
+        if (overRestartBtn) {
+          this.openRestartScreen();
+          this.input.setCursor("pointer");
+          return;
+        }
+        if (overMuteBtn) {
+          this.toggleMute();
+          this.input.setCursor("pointer");
+          return;
+        }
       }
 
       // Hover hit test
@@ -457,6 +528,7 @@
       if (this.input.pointerJustPressed && hovered) {
         this.draggingPendulum = hovered;
         this.focusedPendulumId = hovered.id;
+        this._registerActivation();
         this.audio.unlock();
       }
       if (this.input.pointerJustReleased || !this.input.pointerDown) {
@@ -475,7 +547,7 @@
         this.input.setCursor("grabbing");
       } else if (hovered) {
         this.input.setCursor("grab");
-      } else if (overHudMute) {
+      } else if (overPauseBtn || overRestartBtn || overMuteBtn) {
         this.input.setCursor("pointer");
       } else {
         this.input.setCursor("default");
@@ -544,6 +616,7 @@
       p.dashDir = dirOverride !== null ? dirOverride : moveAxis !== 0 ? moveAxis : p.facing;
       p.facing = p.dashDir;
       p.dashCooldown = P.DASH_COOLDOWN;
+      this._registerActivation();
 
       if (timing === "PERFECT") {
         p.dashTimer = P.SYNC_DASH_DURATION;
@@ -863,6 +936,7 @@
         if (dx * dx + dy * dy <= 34 * 34) {
           r.collected = true;
           this.relicsCollected++;
+          this._registerActivation();
           this._addScore(400);
           this.audio.playRelic();
           this.camera.shake(4);
@@ -883,6 +957,7 @@
         if (cp.activated) continue;
         if (Math.abs(cx - cp.x) < 38 && Math.abs(p.y + p.h - cp.y) < 70) {
           cp.activated = true;
+          this._registerActivation();
           this.activeSpawn = { x: cp.x - p.w * 0.5, y: cp.y - p.h - 4 };
           this.audio.playCheckpoint();
           this.particles.spawnRing(cp.x, cp.y - 54, "#63e6d3", 76);

@@ -6,6 +6,7 @@
   const overlays = {
     TITLE: document.getElementById("overlay-title"),
     PAUSED: document.getElementById("overlay-pause"),
+    RESTART: document.getElementById("overlay-restart"),
     LEVEL_COMPLETE: document.getElementById("overlay-level-complete"),
     GAME_OVER: document.getElementById("overlay-gameover"),
     VICTORY: document.getElementById("overlay-victory"),
@@ -18,6 +19,15 @@
     });
   }
 
+  function populateSnapshot(prefix, game) {
+    const syncPct = `${Math.round(game.getSyncProgress() * 100)}%`;
+    document.getElementById(`${prefix}-level`).textContent = `${game.level.roman} · ${game.level.name} (${game.level.bpm} BPM)`;
+    document.getElementById(`${prefix}-time`).textContent = GM.utils.formatTime(game.elapsedTime);
+    document.getElementById(`${prefix}-sync`).textContent = syncPct;
+    document.getElementById(`${prefix}-activations`).textContent = String(game.deckActivations);
+    document.getElementById(`${prefix}-attempts`).textContent = `${game.lives} / ${GM.CONFIG.PLAYER.MAX_LIVES}`;
+  }
+
   const ui = {
     onStateChange(game) {
       showOverlay(game.state);
@@ -26,12 +36,20 @@
         document.getElementById("title-best").textContent = `Best Voyage: ${game.bestScore.toLocaleString()} pts`;
       }
 
+      if (game.state === GM.CONFIG.STATES.PAUSED) {
+        populateSnapshot("pause", game);
+      }
+
+      if (game.state === GM.CONFIG.STATES.RESTART) {
+        populateSnapshot("restart", game);
+      }
+
       if (game.state === GM.CONFIG.STATES.LEVEL_COMPLETE) {
         document.getElementById("lc-kicker").textContent = `${game.level.roman} CLEARED`;
         document.getElementById("lc-heading").textContent = `${game.level.name} Conquered!`;
         document.getElementById("lc-score").textContent = game.deckScore.toLocaleString();
-        document.getElementById("lc-coins").textContent = `${game.coinsCollected} / ${game.level.coins.length}`;
-        document.getElementById("lc-syncs").textContent = String(game.deckPerfectSyncs);
+        document.getElementById("lc-time").textContent = GM.utils.formatTime(game.elapsedTime);
+        document.getElementById("lc-activations").textContent = String(game.deckActivations);
         document.getElementById("lc-rank").textContent = GM.utils.computeRank(
           game.deckScore,
           game.deckPerfectSyncs,
@@ -43,12 +61,14 @@
         document.getElementById("go-copy").textContent = `Lost on ${game.level.roman}: ${game.level.name}.`;
         document.getElementById("go-score").textContent = game.score.toLocaleString();
         document.getElementById("go-best").textContent = game.bestScore.toLocaleString();
+        document.getElementById("go-time").textContent = GM.utils.formatTime(game.elapsedTime);
+        document.getElementById("go-activations").textContent = String(game.deckActivations);
       }
 
       if (game.state === GM.CONFIG.STATES.VICTORY) {
         document.getElementById("vic-score").textContent = game.score.toLocaleString();
-        document.getElementById("vic-best").textContent = game.bestScore.toLocaleString();
-        document.getElementById("vic-syncs").textContent = String(game.perfectSyncs);
+        document.getElementById("vic-time").textContent = GM.utils.formatTime(game.totalElapsedTime);
+        document.getElementById("vic-activations").textContent = String(game.activations);
         document.getElementById("vic-rank").textContent = GM.utils.computeRank(
           game.score * 0.65,
           game.perfectSyncs,
@@ -64,9 +84,12 @@
   document.getElementById("btn-play").addEventListener("click", () => game.startNewGame(0));
   document.getElementById("btn-level-select").addEventListener("click", () => game.startNewGame(1));
   document.getElementById("btn-resume").addEventListener("click", () => game.togglePause());
-  document.getElementById("btn-restart-pause").addEventListener("click", () => game.restartCurrentLevel());
+  document.getElementById("btn-restart-pause").addEventListener("click", () => game.openRestartScreen());
   document.getElementById("btn-mute-pause").addEventListener("click", () => game.toggleMute());
   document.getElementById("btn-title-pause").addEventListener("click", () => game.goToTitle());
+  document.getElementById("btn-confirm-restart-deck").addEventListener("click", () => game.restartCurrentLevel());
+  document.getElementById("btn-confirm-restart-all").addEventListener("click", () => game.startNewGame(0));
+  document.getElementById("btn-cancel-restart").addEventListener("click", () => game.cancelRestartScreen());
   document.getElementById("btn-next-level").addEventListener("click", () => game.nextLevel());
   document.getElementById("btn-replay-level").addEventListener("click", () => game.restartCurrentLevel());
   document.getElementById("btn-retry").addEventListener("click", () => game.restartCurrentLevel());

@@ -47,14 +47,40 @@
       <!-- PAUSE OVERLAY -->
       <section id="overlay-pause" class="overlay" role="dialog" aria-modal="true">
         <div class="card card-compact">
-          <span class="kicker">CHRONOMETER HALTED</span>
+          <span class="kicker" id="pause-kicker">CHRONOMETER HALTED</span>
           <h2 class="overlay-heading">Paused</h2>
-          <p class="overlay-copy">The abyss waits on your next beat.</p>
+          <p class="overlay-copy" id="pause-level">Deck I · The Flooded Gun Deck</p>
+          <div class="stats-grid">
+            <div class="stat"><span class="stat-label">Timer</span><strong id="pause-time">00:00</strong></div>
+            <div class="stat"><span class="stat-label">Sync Progress</span><strong id="pause-sync">0%</strong></div>
+            <div class="stat"><span class="stat-label">Activations</span><strong id="pause-activations">0</strong></div>
+            <div class="stat"><span class="stat-label">Attempts Left</span><strong id="pause-attempts">3 / 3</strong></div>
+          </div>
           <div class="actions stacked">
             <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
-            <button id="btn-restart-pause" class="btn btn-secondary" type="button">Restart Deck</button>
+            <button id="btn-restart-pause" class="btn btn-secondary" type="button">Restart Options</button>
             <button id="btn-mute-pause" class="btn btn-ghost" type="button">Toggle Audio</button>
             <button id="btn-title-pause" class="btn btn-ghost" type="button">Return to Title</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RESTART SCREEN OVERLAY -->
+      <section id="overlay-restart" class="overlay" role="dialog" aria-modal="true">
+        <div class="card card-compact">
+          <span class="kicker">RESET CHRONOMETER</span>
+          <h2 class="overlay-heading">Restart Dive?</h2>
+          <p class="overlay-copy" id="restart-level">Deck I · The Flooded Gun Deck</p>
+          <div class="stats-grid">
+            <div class="stat"><span class="stat-label">Timer</span><strong id="restart-time">00:00</strong></div>
+            <div class="stat"><span class="stat-label">Sync Progress</span><strong id="restart-sync">0%</strong></div>
+            <div class="stat"><span class="stat-label">Activations</span><strong id="restart-activations">0</strong></div>
+            <div class="stat"><span class="stat-label">Attempts Left</span><strong id="restart-attempts">3 / 3</strong></div>
+          </div>
+          <div class="actions stacked">
+            <button id="btn-confirm-restart-deck" class="btn btn-primary" type="button">Restart Current Deck</button>
+            <button id="btn-confirm-restart-all" class="btn btn-secondary" type="button">Restart From Deck I</button>
+            <button id="btn-cancel-restart" class="btn btn-ghost" type="button">Cancel &amp; Resume</button>
           </div>
         </div>
       </section>
@@ -66,8 +92,8 @@
           <h2 class="overlay-heading" id="lc-heading">Bell Sounded!</h2>
           <div class="stats-grid">
             <div class="stat"><span class="stat-label">Deck Score</span><strong id="lc-score">0</strong></div>
-            <div class="stat"><span class="stat-label">Doubloons</span><strong id="lc-coins">0 / 0</strong></div>
-            <div class="stat"><span class="stat-label">Perfect Syncs</span><strong id="lc-syncs">0</strong></div>
+            <div class="stat"><span class="stat-label">Clear Time</span><strong id="lc-time">00:00</strong></div>
+            <div class="stat"><span class="stat-label">Activations</span><strong id="lc-activations">0</strong></div>
             <div class="stat"><span class="stat-label">Hull Rating</span><strong id="lc-rank">S</strong></div>
           </div>
           <div class="actions">
@@ -83,9 +109,11 @@
           <span class="kicker kicker-danger">HULL BREACHED</span>
           <h2 class="overlay-heading">Lost to the Deep</h2>
           <p class="overlay-copy" id="go-copy">The metronome ticks on without you.</p>
-          <div class="stats-grid stats-two">
+          <div class="stats-grid">
             <div class="stat"><span class="stat-label">Score</span><strong id="go-score">0</strong></div>
             <div class="stat"><span class="stat-label">Best</span><strong id="go-best">0</strong></div>
+            <div class="stat"><span class="stat-label">Timer</span><strong id="go-time">00:00</strong></div>
+            <div class="stat"><span class="stat-label">Activations</span><strong id="go-activations">0</strong></div>
           </div>
           <div class="actions">
             <button id="btn-retry" class="btn btn-primary" type="button">Retry Deck</button>
@@ -104,8 +132,8 @@
           </p>
           <div class="stats-grid">
             <div class="stat"><span class="stat-label">Total Score</span><strong id="vic-score">0</strong></div>
-            <div class="stat"><span class="stat-label">Best Score</span><strong id="vic-best">0</strong></div>
-            <div class="stat"><span class="stat-label">Perfect Syncs</span><strong id="vic-syncs">0</strong></div>
+            <div class="stat"><span class="stat-label">Voyage Time</span><strong id="vic-time">00:00</strong></div>
+            <div class="stat"><span class="stat-label">Activations</span><strong id="vic-activations">0</strong></div>
             <div class="stat"><span class="stat-label">Master Rank</span><strong id="vic-rank">S</strong></div>
           </div>
           <div class="actions">

@@ -1987,112 +1987,214 @@
     }
 
     // =========================================================================
-    // CANVAS HUD & RHYTHM BAR
+    // CANVAS HUD — TITLE, LEVEL, SYNC %, TIMER, ACTIVATIONS, ATTEMPTS, & BUTTONS
     // =========================================================================
     _drawHUD(ctx, game) {
       const level = game.level;
+      const totalRigs = level.pendulums.length;
+      const allRigsSynced = game.rigsSynced >= totalRigs;
+      const syncPct = Math.round(game.getSyncProgress() * 100);
+      const timerStr = GM.utils.formatTime(game.elapsedTime);
 
-      // Top-left panel: Deck, BPM & Hull Integrity Hearts
       ctx.save();
-      ctx.fillStyle = "rgba(5, 18, 28, 0.72)";
-      ctx.strokeStyle = "rgba(224, 180, 92, 0.45)";
+
+      // -----------------------------------------------------------------------
+      // LEFT WING: Game Title, Current Level & Remaining Attempts
+      // -----------------------------------------------------------------------
+      ctx.fillStyle = "rgba(5, 18, 28, 0.8)";
+      ctx.strokeStyle = "rgba(224, 180, 92, 0.52)";
       ctx.lineWidth = 1.5;
-      this._roundRect(ctx, 18, 16, 248, 66, 10);
+      this._roundRect(ctx, 16, 12, 326, 72, 10);
       ctx.fill();
       ctx.stroke();
 
-      ctx.font = "700 12px 'Trebuchet MS', sans-serif";
-      ctx.fillStyle = "#63e6d3";
-      ctx.fillText(`${level.roman} · ${level.bpm} BPM`, 32, 37);
+      ctx.textAlign = "left";
+      ctx.font = "700 13px Georgia, serif";
+      ctx.fillStyle = "#f8dc93";
+      ctx.fillText("GALLEON METRONOME", 30, 31);
 
-      // Brass integrity hearts
+      ctx.font = "700 10.5px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = "#63e6d3";
+      ctx.fillText(`${level.roman} · ${level.name.toUpperCase()}`, 30, 48);
+
+      // Remaining Attempts label + brass heart pips + numeric readout
+      ctx.font = "700 9.5px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = "#9db6c2";
+      ctx.fillText("ATTEMPTS", 30, 70);
+
       for (let i = 0; i < GM.CONFIG.PLAYER.MAX_LIVES; i++) {
-        const hx = 40 + i * 32;
-        const hy = 60;
+        const hx = 104 + i * 24;
+        const hy = 66;
         const filled = i < game.lives;
         ctx.fillStyle = filled ? "#f26a5b" : "rgba(255,255,255,0.12)";
         ctx.strokeStyle = filled ? "#ffd7cc" : "rgba(255,255,255,0.22)";
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(hx - 4.5, hy - 3, 6, Math.PI, 0);
-        ctx.arc(hx + 4.5, hy - 3, 6, Math.PI, 0);
-        ctx.lineTo(hx, hy + 10);
+        ctx.arc(hx - 4, hy - 2.5, 5.2, Math.PI, 0);
+        ctx.arc(hx + 4, hy - 2.5, 5.2, Math.PI, 0);
+        ctx.lineTo(hx, hy + 8.5);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
       }
 
-      // Deck progress mini-bar inside left HUD
+      ctx.font = "700 11px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = game.lives <= 1 ? "#f26a5b" : "#f8dc93";
+      ctx.fillText(`${game.lives} / ${GM.CONFIG.PLAYER.MAX_LIVES}`, 176, 70);
+
+      // Deck distance progress pill on bottom-right edge of left wing
       const prog = GM.utils.clamp(game.player.getCenterX() / level.goal.x, 0, 1);
+      ctx.font = "700 8.5px 'Trebuchet MS', sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#9db6c2";
+      ctx.fillText("DECK", 328, 60);
       ctx.fillStyle = "rgba(255,255,255,0.12)";
-      this._roundRect(ctx, 146, 56, 104, 8, 4);
+      this._roundRect(ctx, 232, 64, 96, 7, 3.5);
       ctx.fill();
       ctx.fillStyle = "#f5c453";
-      this._roundRect(ctx, 146, 56, Math.max(8, 104 * prog), 8, 4);
+      this._roundRect(ctx, 232, 64, Math.max(7, 96 * prog), 7, 3.5);
       ctx.fill();
-      ctx.font = "700 9px 'Trebuchet MS', sans-serif";
-      ctx.fillStyle = "#a9c4cf";
-      ctx.fillText("PROGRESS", 146, 51);
 
-      // Top-center panel: 3 Relics & Ballast Rig Sync status
-      const totalRigs = level.pendulums.length;
-      const allRigsSynced = game.rigsSynced >= totalRigs;
-      ctx.fillStyle = "rgba(5, 18, 28, 0.74)";
-      ctx.strokeStyle = allRigsSynced ? "rgba(99, 230, 211, 0.65)" : "rgba(224, 180, 92, 0.45)";
-      this._roundRect(ctx, this.W * 0.5 - 148, 16, 296, 56, 10);
+      // -----------------------------------------------------------------------
+      // CENTER MAST: Synchronization Progress Bar + Rigs Count + Relics
+      // -----------------------------------------------------------------------
+      ctx.fillStyle = "rgba(5, 18, 28, 0.8)";
+      ctx.strokeStyle = allRigsSynced ? "rgba(99, 230, 211, 0.72)" : "rgba(224, 180, 92, 0.52)";
+      ctx.lineWidth = 1.5;
+      this._roundRect(ctx, 356, 12, 568, 72, 10);
       ctx.fill();
       ctx.stroke();
 
+      // Sync Progress section (left 66% of center panel)
+      ctx.textAlign = "left";
       ctx.font = "700 10px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#f5c25b";
+      ctx.fillText(`SYNCHRONIZATION PROGRESS · TARGET ${level.bpm} BPM`, 374, 31);
+
+      ctx.textAlign = "right";
+      ctx.font = "700 13px Georgia, serif";
+      ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#f8dc93";
+      ctx.fillText(`${syncPct}%`, 736, 32);
+
+      // Sync progress bar track
+      ctx.fillStyle = "rgba(255,255,255,0.1)";
+      this._roundRect(ctx, 374, 41, 362, 14, 7);
+      ctx.fill();
+      const fillW = Math.max(syncPct > 0 ? 14 : 0, (362 * syncPct) / 100);
+      if (fillW > 0) {
+        const sGrad = ctx.createLinearGradient(374, 0, 736, 0);
+        if (allRigsSynced) {
+          sGrad.addColorStop(0, "#38d9c8");
+          sGrad.addColorStop(1, "#a8fff3");
+        } else {
+          sGrad.addColorStop(0, "#f5a642");
+          sGrad.addColorStop(1, "#f8dc93");
+        }
+        ctx.fillStyle = sGrad;
+        this._roundRect(ctx, 374, 41, fillW, 14, 7);
+        ctx.fill();
+      }
+
+      // Rig status readout underneath bar
+      ctx.textAlign = "left";
+      ctx.font = "700 10px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#c7dbe4";
+      ctx.fillText(
+        allRigsSynced
+          ? `BALLAST RIGS LOCKED: ${game.rigsSynced} / ${totalRigs}`
+          : `BALLAST RIGS SYNCED: ${game.rigsSynced} / ${totalRigs}  (Q/E or Drag Weights)`,
+        374,
+        72
+      );
+
+      // Vertical divider
+      ctx.strokeStyle = "rgba(224, 180, 92, 0.28)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(754, 22);
+      ctx.lineTo(754, 74);
+      ctx.stroke();
+
+      // Relics section (right side of center panel)
       ctx.textAlign = "center";
+      ctx.font = "700 10px 'Trebuchet MS', sans-serif";
       ctx.fillStyle = "#f8dc93";
-      ctx.fillText("RELICS", this.W * 0.5 - 66, 32);
+      ctx.fillText(`RELICS ${game.relicsCollected}/${level.relics.length}`, 840, 31);
       for (let i = 0; i < level.relics.length; i++) {
-        const rx = this.W * 0.5 - 66 + (i - 1) * 32;
-        const ry = 51;
+        const rx = 840 + (i - 1) * 38;
+        const ry = 55;
         const got = level.relics[i].collected;
         this._drawGear(
           ctx,
           rx,
           ry,
-          10,
+          12,
           7,
           got ? game.metronome.totalTime * 1.6 : 0,
           got ? "#63e6d3" : "rgba(224, 180, 92, 0.25)"
         );
       }
 
-      // Vertical divider
-      ctx.strokeStyle = "rgba(224, 180, 92, 0.25)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(this.W * 0.5 + 8, 24);
-      ctx.lineTo(this.W * 0.5 + 8, 64);
-      ctx.stroke();
-
-      // Ballast Rig Sync Counter
-      ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#f5c25b";
-      ctx.fillText(`RIGS SYNC (${level.bpm} BPM)`, this.W * 0.5 + 78, 32);
-      ctx.font = "700 17px Georgia, serif";
-      ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#f8dc93";
-      ctx.fillText(`${game.rigsSynced} / ${totalRigs}`, this.W * 0.5 + 78, 57);
-
-      // Top-right panel: Score, Combo, Mute hint
-      ctx.textAlign = "right";
-      ctx.fillStyle = "rgba(5, 18, 28, 0.72)";
-      ctx.strokeStyle = "rgba(224, 180, 92, 0.45)";
-      this._roundRect(ctx, this.W - 236, 16, 218, 66, 10);
+      // -----------------------------------------------------------------------
+      // RIGHT WING: Timer, Activation Count, Score, & Quick Pause/Restart/Mute
+      // -----------------------------------------------------------------------
+      ctx.fillStyle = "rgba(5, 18, 28, 0.8)";
+      ctx.strokeStyle = "rgba(224, 180, 92, 0.52)";
+      ctx.lineWidth = 1.5;
+      this._roundRect(ctx, 938, 12, 326, 72, 10);
       ctx.fill();
       ctx.stroke();
 
-      ctx.font = "700 24px Georgia, serif";
+      // Timer
+      ctx.textAlign = "left";
+      ctx.font = "700 9.5px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = "#9db6c2";
+      ctx.fillText("TIMER", 954, 29);
+      ctx.font = "700 19px Georgia, serif";
       ctx.fillStyle = "#f8dc93";
-      ctx.fillText(String(game.score).padStart(5, "0"), this.W - 32, 46);
+      ctx.fillText(timerStr, 954, 49);
 
-      ctx.font = "700 11px 'Trebuchet MS', sans-serif";
+      // Activation Count
+      ctx.font = "700 9.5px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = "#9db6c2";
+      ctx.fillText("ACTIVATIONS", 1036, 29);
+      ctx.font = "700 19px Georgia, serif";
+      ctx.fillStyle = "#63e6d3";
+      ctx.fillText(String(game.deckActivations), 1036, 49);
+
+      // Score & Combo (right aligned top row)
+      ctx.textAlign = "right";
+      ctx.font = "700 9.5px 'Trebuchet MS', sans-serif";
       ctx.fillStyle = game.combo > 1 ? "#63e6d3" : "#9db6c2";
-      const comboText = game.combo > 1 ? `SYNC ×${game.combo}` : "SYNC ×1";
-      ctx.fillText(`${comboText}  ·  ${game.audio.muted ? "MUTED [M]" : "AUDIO [M]"}`, this.W - 32, 68);
+      ctx.fillText(`SCORE · SYNC ×${game.combo}`, 1250, 29);
+      ctx.font = "700 19px Georgia, serif";
+      ctx.fillStyle = "#f8dc93";
+      ctx.fillText(String(game.score).padStart(5, "0"), 1250, 49);
+
+      // Subtle status readout on bottom left of right wing
+      ctx.textAlign = "left";
+      ctx.font = "700 9.5px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = "#9db6c2";
+      ctx.fillText("P PAUSE · R RESTART · M AUDIO", 954, 70);
+
+      // Clickable icon pills: Pause [II], Restart [↻], Audio [♪]
+      const btns = [
+        { x: 1152, label: "II", tip: false },
+        { x: 1190, label: "↻", tip: false },
+        { x: 1228, label: game.audio.muted ? "✕" : "♪", muted: game.audio.muted },
+      ];
+      ctx.textAlign = "center";
+      ctx.font = "700 12px 'Trebuchet MS', sans-serif";
+      for (const b of btns) {
+        ctx.fillStyle = b.muted ? "rgba(242, 106, 91, 0.28)" : "rgba(20, 48, 66, 0.9)";
+        ctx.strokeStyle = b.muted ? "#f26a5b" : "rgba(224, 180, 92, 0.55)";
+        ctx.lineWidth = 1.2;
+        this._roundRect(ctx, b.x, 53, 32, 23, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = b.muted ? "#ffb3a8" : "#f8dc93";
+        ctx.fillText(b.label, b.x + 16, 69);
+      }
 
       ctx.restore();
     }
