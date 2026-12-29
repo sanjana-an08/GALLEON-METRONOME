@@ -45,6 +45,8 @@
       this.tempoFlashTimer = 0;
       this.tempoPhaseLabel = "";
       this.nextTempoBpm = null;
+      this.targetWindowTimer = 0;
+      this.targetWindowActive = false;
       this.bestScore = this._loadBestScore();
       this.introBannerTimer = 0;
 
@@ -150,6 +152,8 @@
       }
       this.tempoWarning = false;
       this.tempoFlashTimer = 0;
+      this.targetWindowTimer = 0;
+      this.targetWindowActive = false;
       if (resetTotals && this.currentLevelIndex === 0) {
         this.score = 0;
         this.perfectSyncs = 0;
@@ -687,13 +691,14 @@
         plat.dy = plat.y - plat.prevY;
       }
 
-      // Sliding hydraulic bulkheads (beat-driven + reversal-linked gates!)
+      // Sliding hydraulic bulkheads (beat-driven + reversal-linked gates, faster on Level 2!)
+      const speedMult = this.level.mechSpeedMult || 1.0;
       for (const b of this.level.bulkheads) {
         if (!b.reversalGate) {
           b.isClosed = b.closedBeats.includes(beatInMeasure);
         }
         const targetY = b.isClosed ? b.closedY : b.openY;
-        const speed = b.isClosed ? 680 : 520;
+        const speed = (b.isClosed ? 680 : 520) * speedMult;
         b.y = GM.utils.approach(b.y, targetY, speed * dt);
       }
 
@@ -702,11 +707,12 @@
         g.angle += g.spinDir * g.spinSpeed * dt;
       }
 
-      // Moving cannon ballast carts traveling smoothly along deck rails
+      // Moving cannon ballast carts with beat-driven speed surges!
       for (const ob of this.level.obstacles || []) {
         if (ob.kind !== "movingBallast") continue;
         const prevX = ob.x;
-        ob.x += ob.dir * ob.speed * dt;
+        const surge = ob.surgeAmp ? 1 + ob.surgeAmp * this.metronome.pulse : 1;
+        ob.x += ob.dir * ob.speed * surge * dt;
         if (ob.x <= ob.minX) {
           ob.x = ob.minX;
           ob.dir = 1;
@@ -1364,6 +1370,42 @@
           }
         }
         this.targetsActivated = doneCount;
+
+        // Dual-Target Synchronization Time Limit!
+        const winDur = this.level.targetSyncWindow || 0;
+        if (winDur > 0 && plates.length >= 2) {
+          if (doneCount === 1) {
+            if (!this.targetWindowActive) {
+              this.targetWindowActive = true;
+              this.targetWindowTimer = winDur;
+              this.particles.spawnCallout(
+                this.player.getCenterX(),
+                this.player.y - 46,
+                `⏱ ${Math.round(winDur)}s TO ACTIVATE SECOND TARGET!`,
+                "#ff9b54",
+                1.14
+              );
+            } else {
+              this.targetWindowTimer -= dt > 0 ? dt : 0;
+              if (this.targetWindowTimer <= 0) {
+                // Window expired — reset both plates & cost 1 attempt!
+                this.targetWindowActive = false;
+                this.targetWindowTimer = 0;
+                for (const tp of plates) {
+                  tp.activated = false;
+                  tp.progress = 0;
+                  tp.warnShown = false;
+                }
+                this.targetsActivated = 0;
+                this.level.goal.open = false;
+                this._damagePlayer(false, "⏱ SYNC WINDOW EXPIRED!", { vx: 0, vy: -260 });
+              }
+            }
+          } else if (doneCount >= plates.length || doneCount === 0) {
+            this.targetWindowActive = false;
+            this.targetWindowTimer = 0;
+          }
+        }
       }
 
       // Goal Extraction Bell Hatch / Target Platform Activation Plate

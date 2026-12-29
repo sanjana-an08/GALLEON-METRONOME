@@ -121,9 +121,21 @@
         this._drawRhythmBar(ctx, metro, level);
       }
 
-      // Reversal warning / post-reversal notification ribbon
+      // Reversal warning / post-reversal / tempo shift / dual-target countdown ribbon
       if (game.state === GM.CONFIG.STATES.PLAYING) {
-        if (game.reversalFlashTimer > 0) {
+        if (game.targetWindowActive && game.targetWindowTimer > 0) {
+          const urgent = game.targetWindowTimer <= 6.0;
+          const col = urgent ? "#ff6b5b" : "#ff9b54";
+          const alpha = urgent ? 0.72 + Math.sin(metro.totalTime * 14) * 0.25 : 0.94;
+          const pending = (level.targetPlates || []).find((tp) => !tp.activated);
+          const pName = pending ? pending.label : "2ND TARGET";
+          this._drawReversalBanner(
+            ctx,
+            `⏱  ACTIVATE ${pName} WITHIN ${game.targetWindowTimer.toFixed(1)}s TO LOCK SYNC!`,
+            col,
+            alpha
+          );
+        } else if (game.reversalFlashTimer > 0) {
           this._drawReversalBanner(ctx, "⇄  ADJACENT CONVEYORS REVERSED!", "#ff8d66", Math.min(1, game.reversalFlashTimer * 1.4));
         } else if (game.reversalWarning) {
           const blink = 0.72 + Math.sin(metro.totalTime * 10) * 0.24;
@@ -2896,8 +2908,14 @@
           ctx.fillText(i === 0 ? "A" : "B", tx, 46);
         }
         ctx.font = "700 9px 'Trebuchet MS', sans-serif";
-        ctx.fillStyle = game.relicsCollected >= level.relics.length ? "#63e6d3" : "#c7dbe4";
-        ctx.fillText(`RELICS ${game.relicsCollected}/${level.relics.length}`, 840, 69);
+        ctx.fillStyle = game.targetWindowActive ? "#ff9b54" : game.relicsCollected >= level.relics.length ? "#63e6d3" : "#c7dbe4";
+        ctx.fillText(
+          game.targetWindowActive
+            ? `⏱ ${game.targetWindowTimer.toFixed(1)}s LEFT`
+            : `RELICS ${game.relicsCollected}/${level.relics.length}`,
+          840,
+          69
+        );
       } else {
         ctx.fillStyle = "#f8dc93";
         ctx.fillText(`RELICS ${game.relicsCollected}/${level.relics.length}`, 840, 31);

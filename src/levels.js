@@ -337,11 +337,11 @@
         },
       ];
 
-      // Interactive rotating hazard saw-gears (spin direction reverses with conveyor reversals!)
+      // Interactive rotating hazard saw-gears (high speed! Spin reverses with conveyor reversals!)
       const hazardGears = [
-        { id: "hg_l2_1", cx: 1365, cy: 522, r: 26, teeth: 10, angle: 0, spinDir: 1, spinSpeed: 2.2 },
-        { id: "hg_l2_2", cx: 1510, cy: 482, r: 25, teeth: 10, angle: 0, spinDir: -1, spinSpeed: 2.4 },
-        { id: "hg_l2_3", cx: 2742, cy: 405, r: 25, teeth: 10, angle: 0, spinDir: 1, spinSpeed: 2.5 },
+        { id: "hg_l2_1", cx: 1365, cy: 522, r: 26, teeth: 10, angle: 0, spinDir: 1, spinSpeed: 3.4 },
+        { id: "hg_l2_2", cx: 1510, cy: 482, r: 25, teeth: 10, angle: 0, spinDir: -1, spinSpeed: 3.8 },
+        { id: "hg_l2_3", cx: 2742, cy: 405, r: 25, teeth: 10, angle: 0, spinDir: 1, spinSpeed: 4.0 },
       ];
 
       // Narrow interaction zones (precision calibration booths for Lanes A & B)
@@ -353,7 +353,7 @@
       const obstacles = [
         // Stationary intro ballast on starting foyer
         { id: "ob_l2_1", x: 255, y: 548, w: 46, h: 32, kind: "cannonBallast", label: "BALLAST" },
-        // Moving Cannon Ballast Carts rolling along brass deck rails across Level 2!
+        // Moving Cannon Ballast Carts — faster patrols with beat-driven speed surges!
         {
           id: "mb_l2_1",
           x: 440,
@@ -362,7 +362,8 @@
           h: 34,
           minX: 422,
           maxX: 650,
-          speed: 105,
+          speed: 148,
+          surgeAmp: 0.35,
           dir: 1,
           wheelAngle: 0,
           kind: "movingBallast",
@@ -376,7 +377,8 @@
           h: 34,
           minX: 1550,
           maxX: 1938,
-          speed: 122,
+          speed: 178,
+          surgeAmp: 0.45,
           dir: 1,
           wheelAngle: 0,
           kind: "movingBallast",
@@ -390,8 +392,25 @@
           h: 34,
           minX: 2505,
           maxX: 2662,
-          speed: 96,
+          speed: 138,
+          surgeAmp: 0.42,
           dir: -1,
+          wheelAngle: 0,
+          kind: "movingBallast",
+          label: "BALLAST",
+        },
+        // 4th rolling ballast guarding Target Platform B & Grand Chronometer Altar!
+        {
+          id: "mb_l2_4",
+          x: 3425,
+          y: 356,
+          w: 44,
+          h: 34,
+          minX: 3395,
+          maxX: 3585,
+          speed: 142,
+          surgeAmp: 0.38,
+          dir: 1,
           wheelAngle: 0,
           kind: "movingBallast",
           label: "BALLAST",
@@ -631,8 +650,10 @@
           { bpm: 128, label: "OVERDRIVE" },
           { bpm: 104, label: "COUNTER-TIDE" },
         ],
-        tempoShiftInterval: 18,
+        tempoShiftInterval: 14,
         tempoWarnSeconds: 4.0,
+        targetSyncWindow: 22.0,
+        mechSpeedMult: 1.25,
         worldWidth: 3660,
         worldHeight: 800,
         waterLineY: 742,
