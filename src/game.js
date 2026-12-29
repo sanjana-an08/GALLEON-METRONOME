@@ -326,6 +326,29 @@
         });
       }
 
+      // Combine conveyor reversals with hazard gears, flip bulkheads & moving lifts!
+      for (const g of this.level.hazardGears || []) {
+        g.spinDir = -g.spinDir;
+        this.particles.spawnBurst(g.cx, g.cy, 8, { color: "#ff9b54", minSpeed: 40, maxSpeed: 140, life: 0.35 });
+      }
+      for (const b of this.level.bulkheads || []) {
+        if (b.reversalGate) {
+          b.isClosed = !b.isClosed;
+          this.particles.spawnCallout(
+            b.x + b.w * 0.5,
+            b.y - 12,
+            b.isClosed ? "⇄ GATE BLOCKED" : "⇄ GATE OPEN",
+            b.isClosed ? "#ff8d66" : "#63e6d3",
+            0.94
+          );
+        }
+      }
+      for (const plat of this.level.platforms) {
+        if (plat.kind === "moving" && plat.flipOnReversal) {
+          plat.motionDir = -(plat.motionDir || 1);
+        }
+      }
+
       this.reversalCount++;
       this.reversalFlashTimer = 1.4;
       this.audio.playReversalFlip();
@@ -499,6 +522,17 @@
         v.isWarning = !v.isActive && v.warnBeats.includes(beatInMeasure);
       }
 
+      // Narrow interaction zone occupancy check (updated BEFORE rig hold-to-sync rate)
+      const pCx = this.player.getCenterX();
+      const pBot = this.player.y + this.player.h;
+      for (const nz of this.level.narrowZones || []) {
+        nz.active =
+          pCx >= nz.x &&
+          pCx <= nz.x + nz.w &&
+          pBot >= nz.y - nz.h &&
+          pBot <= nz.y + 18;
+      }
+
       // Swinging ballast rigs driven by their LIVE individual BPM tempo!
       const PC = GM.CONFIG.PENDULUM;
       const damp = dt > 0 ? 1 - Math.exp(-PC.SPRING_SPEED * dt) : 1;
@@ -519,14 +553,18 @@
         const diffBpm = Math.abs(p.currentBpm - p.targetBpm);
         const wasSynced = p.isSynced;
 
-        // Calm hold-to-sync stability window with hysteresis (no flickering or sudden snaps!)
+        // Calm hold-to-sync stability window with hysteresis (faster lock when standing in Narrow Zone!)
+        const inZoneForRig = (this.level.narrowZones || []).some(
+          (nz) => nz.rigId === p.id && nz.active
+        );
+        const holdRate = inZoneForRig ? 1.85 : 1.0;
         p.syncHold = p.syncHold || 0;
         const withinLock = wasSynced
           ? diffBpm <= PC.RELEASE_HYSTERESIS
           : diffBpm <= PC.BPM_TOLERANCE;
 
         if (withinLock) {
-          p.syncHold = Math.min(PC.SYNC_HOLD_SECONDS, p.syncHold + dt);
+          p.syncHold = Math.min(PC.SYNC_HOLD_SECONDS, p.syncHold + dt * holdRate);
           if (p.syncHold >= PC.SYNC_HOLD_SECONDS) {
             p.isSynced = true;
           }
@@ -641,19 +679,27 @@
         plat.prevY = plat.y;
         const rig = rigById[plat.rigId];
         const phase = rig ? rig.phaseAccum + plat.phaseOffset : this.metronome.beatFloat + plat.phaseOffset;
-        const wave = Math.sin(Math.PI * 0.5 * phase);
+        const mDir = plat.motionDir || 1;
+        const wave = Math.sin(Math.PI * 0.5 * phase * mDir);
         plat.x = plat.baseX + plat.ampX * wave;
         plat.y = plat.baseY + plat.ampY * wave;
         plat.dx = plat.x - plat.prevX;
         plat.dy = plat.y - plat.prevY;
       }
 
-      // Sliding hydraulic bulkheads
+      // Sliding hydraulic bulkheads (beat-driven + reversal-linked gates!)
       for (const b of this.level.bulkheads) {
-        b.isClosed = b.closedBeats.includes(beatInMeasure);
+        if (!b.reversalGate) {
+          b.isClosed = b.closedBeats.includes(beatInMeasure);
+        }
         const targetY = b.isClosed ? b.closedY : b.openY;
         const speed = b.isClosed ? 680 : 520;
         b.y = GM.utils.approach(b.y, targetY, speed * dt);
+      }
+
+      // Interactive rotating hazard saw-gears (spin reverses with conveyor reversals!)
+      for (const g of this.level.hazardGears || []) {
+        g.angle += g.spinDir * g.spinSpeed * dt;
       }
 
       // Moving cannon ballast carts traveling smoothly along deck rails
@@ -1446,6 +1492,20 @@
           this._damagePlayer(false, "BALLAST IMPACT!", { vx: side * 260, vy: -310 });
           return;
         }
+      }
+
+      // Interactive rotating hazard saw-gears (exact circle-vs-rect MTV separation!)
+      for (const g of this.level.hazardGears || []) {
+        const mtv = GM.utils.circleRectMTV(g.cx, g.cy, g.r - 3, p.x, p.y, p.w, p.h);
+        if (!mtv) continue;
+        p.x += mtv.nx * (mtv.penetration + 0.5);
+        p.y += mtv.ny * (mtv.penetration + 0.5);
+        GM.utils.clampRectToWorld(p, this.level.worldWidth, this.level.worldHeight, 8);
+        this._damagePlayer(false, "GEAR STRIKE!", {
+          vx: mtv.nx * 290,
+          vy: Math.min(-260, mtv.ny * 260),
+        });
+        return;
       }
     }
 

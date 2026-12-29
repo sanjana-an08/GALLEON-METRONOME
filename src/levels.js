@@ -49,6 +49,8 @@
       // Zero harsh hazards on beginner Level 1; introduce simple stationary cannon ballast & edge boundaries
       const steamVents = [];
       const bulkheads = [];
+      const hazardGears = [];
+      const narrowZones = [];
 
       // Stationary iron cannon ballast stacks resting on deck cradles (jump cleanly over!)
       const obstacles = [
@@ -167,6 +169,8 @@
         steamVents,
         pendulums,
         bulkheads,
+        hazardGears,
+        narrowZones,
         obstacles,
         boundaries,
         relics,
@@ -269,6 +273,27 @@
         },
         // === SEPARATE TARGET PLATFORM B (STARBOARD) & Grand Chronometer Altar ===
         { x: 3380, y: 390, w: 280, h: 430, kind: "solid", role: "targetDeck", targetId: "tp_b" },
+        // Extra horizontal moving maintenance lift (reverses phase on conveyor reversal!)
+        {
+          id: "m_l2_upper",
+          rigId: "l2_p2",
+          x: 2145,
+          y: 365,
+          baseX: 2145,
+          baseY: 365,
+          prevX: 2145,
+          prevY: 365,
+          dx: 0,
+          dy: 0,
+          w: 96,
+          h: 20,
+          ampX: 46,
+          ampY: 0,
+          phaseOffset: 0.5,
+          flipOnReversal: true,
+          motionDir: 1,
+          kind: "moving",
+        },
       ];
 
       const bulkheads = [
@@ -296,6 +321,33 @@
           isClosed: false,
           openRatio: 1,
         },
+        // Reversal-linked temporary blocked pathway (toggles open/closed on every 3rd activation!)
+        {
+          id: "bh_rev_1",
+          x: 2990,
+          closedY: 275,
+          openY: 125,
+          y: 125,
+          w: 42,
+          h: 155,
+          closedBeats: [],
+          reversalGate: true,
+          isClosed: false,
+          openRatio: 1,
+        },
+      ];
+
+      // Interactive rotating hazard saw-gears (spin direction reverses with conveyor reversals!)
+      const hazardGears = [
+        { id: "hg_l2_1", cx: 1365, cy: 522, r: 26, teeth: 10, angle: 0, spinDir: 1, spinSpeed: 2.2 },
+        { id: "hg_l2_2", cx: 1510, cy: 482, r: 25, teeth: 10, angle: 0, spinDir: -1, spinSpeed: 2.4 },
+        { id: "hg_l2_3", cx: 2742, cy: 405, r: 25, teeth: 10, angle: 0, spinDir: 1, spinSpeed: 2.5 },
+      ];
+
+      // Narrow interaction zones (precision calibration booths for Lanes A & B)
+      const narrowZones = [
+        { id: "nz_a", label: "ZONE A", rigId: "l2_p1", x: 1625, y: 520, w: 78, h: 106, color: "#63e6d3", active: false },
+        { id: "nz_b", label: "ZONE B", rigId: "l2_p3", x: 3045, y: 430, w: 78, h: 106, color: "#f5a642", active: false },
       ];
 
       const obstacles = [
@@ -607,6 +659,8 @@
         steamVents,
         pendulums,
         bulkheads,
+        hazardGears,
+        narrowZones,
         obstacles,
         boundaries,
         targetPlates,

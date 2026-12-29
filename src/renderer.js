@@ -96,9 +96,11 @@
       this._drawCheckpoints(ctx, level, metro);
       this._drawBulkheads(ctx, level, metro);
       this._drawPlatforms(ctx, level, metro, game.reversalWarning);
+      this._drawNarrowZones(ctx, level, metro);
       this._drawTargetPlates(ctx, level, metro);
       this._drawBoundaries(ctx, level);
       this._drawObstacles(ctx, level, metro);
+      this._drawHazardGears(ctx, level, metro);
       this._drawFrontProps(ctx, level, metro);
       this._drawSteamVents(ctx, level, metro);
       this._drawPendulums(ctx, level, metro);
@@ -787,6 +789,91 @@
           }
           ctx.restore();
         }
+      }
+    }
+
+    // =========================================================================
+    // NARROW INTERACTION ZONES (PRECISION CALIBRATION BOOTHS)
+    // =========================================================================
+    _drawNarrowZones(ctx, level, metro) {
+      if (!level.narrowZones || level.narrowZones.length === 0) return;
+      for (const nz of level.narrowZones) {
+        const col = nz.color || "#63e6d3";
+        const topY = nz.y - nz.h;
+        ctx.save();
+
+        // Translucent vertical light booth column
+        const grad = ctx.createLinearGradient(nz.x, nz.y, nz.x, topY);
+        grad.addColorStop(0, nz.active ? "rgba(99, 230, 211, 0.28)" : "rgba(248, 220, 147, 0.14)");
+        grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(nz.x, topY, nz.w, nz.h);
+
+        // Narrow dashed vertical side boundaries
+        ctx.strokeStyle = nz.active ? "#a8fff3" : col;
+        ctx.globalAlpha = nz.active ? 0.92 : 0.52;
+        ctx.lineWidth = nz.active ? 2.5 : 1.6;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(nz.x, nz.y);
+        ctx.lineTo(nz.x, topY);
+        ctx.moveTo(nz.x + nz.w, nz.y);
+        ctx.lineTo(nz.x + nz.w, topY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+
+        // Brass floor plate threshold
+        ctx.fillStyle = nz.active ? col : "rgba(224, 180, 92, 0.48)";
+        ctx.fillRect(nz.x, nz.y - 4, nz.w, 4);
+
+        // Compact floating booth badge
+        ctx.font = "700 9px 'Trebuchet MS', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = nz.active ? "#a8fff3" : col;
+        ctx.fillText(nz.active ? `${nz.label} · FAST LOCK!` : `${nz.label} (NARROW)`, nz.x + nz.w * 0.5, topY - 6);
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // INTERACTIVE ROTATING HAZARD SAW-GEARS (FLIP SPIN ON CONVEYOR REVERSAL)
+    // =========================================================================
+    _drawHazardGears(ctx, level, metro) {
+      if (!level.hazardGears || level.hazardGears.length === 0) return;
+      for (const g of level.hazardGears) {
+        ctx.save();
+        // Danger halo
+        const glow = ctx.createRadialGradient(g.cx, g.cy, g.r * 0.4, g.cx, g.cy, g.r + 14);
+        glow.addColorStop(0, "rgba(239, 106, 91, 0.36)");
+        glow.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(g.cx, g.cy, g.r + 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sharp rotating toothed cog
+        this._drawGear(ctx, g.cx, g.cy, g.r, g.teeth, g.angle, "#a64532");
+
+        ctx.translate(g.cx, g.cy);
+        ctx.strokeStyle = "#f2a25b";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, g.r * 0.52, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Glowing central warning hub
+        ctx.fillStyle = metro.pulse > 0.35 ? "#ffd0b8" : "#ef6a5b";
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tiny spin direction indicator
+        ctx.font = "700 10px 'Trebuchet MS', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffe29c";
+        ctx.fillText(g.spinDir > 0 ? "↻" : "↺", 0, -g.r - 6);
+        ctx.restore();
       }
     }
 
@@ -1780,11 +1867,15 @@
         ctx.lineWidth = 2.5;
         ctx.strokeRect(b.x, b.y, b.w, b.h);
 
-        // Small status pips showing closed beats
-        ctx.font = "700 10px 'Trebuchet MS', sans-serif";
+        // Small status pips showing closed beats or reversal gate label
+        ctx.font = "700 9.5px 'Trebuchet MS', sans-serif";
         ctx.textAlign = "center";
-        ctx.fillStyle = "#f8dc93";
-        const label = b.closedBeats[0] === 0 ? "OPEN 3·4" : "OPEN 1·2";
+        ctx.fillStyle = b.reversalGate ? (b.isClosed ? "#ff9b54" : "#63e6d3") : "#f8dc93";
+        const label = b.reversalGate
+          ? (b.isClosed ? "⇄ BLOCKED" : "⇄ REV GATE")
+          : b.closedBeats[0] === 0
+            ? "OPEN 3·4"
+            : "OPEN 1·2";
         ctx.fillText(label, b.x + b.w * 0.5, b.y + 18);
 
         ctx.restore();
