@@ -26,7 +26,7 @@ Open `index.html` directly in any modern browser (classic ordered scripts are us
 
 ## Two-Level Progression
 1. **Level 1 — Sunlit Ship Deck (`84 BPM`, beginner-friendly)**: A bright single-screen wooden ship deck with **1 pendulum mechanism** (`65 → 84 BPM`), **1 coupled conveyor lane**, and **1 Target Platform** with the Extraction Bell (zero hazards!).
-2. **Level 2 — Damaged Engine Deck (`112 BPM`)**: A darker, battered lower galleon engine hold filled with rusty gears, broken ropes & chains, glowing energy cores, arcing spark coils, multiple catwalk platforms, bulkheads, steam vents, and `3` ballast rigs to unlock the Grand Chronometer Altar.
+2. **Level 2 — Damaged Engine Deck (`112 BPM`)**: A darker, battered lower galleon engine hold with **2 independent conveyor lanes** (`LANE A · PORT` & `LANE B · STARBOARD`), **2 separate target platforms** (`TARGET A` & `TARGET B`), `3` pendulum ballast rigs, rusty gears, broken ropes & chains, glowing energy cores, arcing spark coils, multiple catwalks, bulkheads, steam vents, and `3` Core Relics to unlock the Grand Chronometer Altar.
 
 ## Project Structure
 ```text

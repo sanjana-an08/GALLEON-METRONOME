@@ -96,6 +96,7 @@
       this._drawCheckpoints(ctx, level, metro);
       this._drawBulkheads(ctx, level, metro);
       this._drawPlatforms(ctx, level, metro);
+      this._drawTargetPlates(ctx, level, metro);
       this._drawBoundaries(ctx, level);
       this._drawObstacles(ctx, level, metro);
       this._drawFrontProps(ctx, level, metro);
@@ -764,6 +765,51 @@
     }
 
     // =========================================================================
+    // SEPARATE TARGET ACTIVATION PLATES (LEVEL 2: TARGET A & TARGET B)
+    // =========================================================================
+    _drawTargetPlates(ctx, level, metro) {
+      if (!level.targetPlates || level.targetPlates.length === 0) return;
+      const rigMap = {};
+      for (const r of level.pendulums) rigMap[r.id] = r;
+
+      for (const tp of level.targetPlates) {
+        const rig = rigMap[tp.rigId];
+        const ready = !rig || rig.isSynced;
+        const col = tp.activated ? "#63e6d3" : ready ? (tp.color || "#63e6d3") : "#f5c25b";
+        const px = tp.x - tp.w * 0.5;
+        const py = tp.y - 12;
+
+        ctx.save();
+        if (tp.activated || ready) {
+          ctx.shadowColor = col;
+          ctx.shadowBlur = tp.activated ? 16 : 10 + metro.pulse * 6;
+        }
+        ctx.fillStyle = tp.activated ? "rgba(99, 230, 211, 0.35)" : "rgba(5, 18, 28, 0.85)";
+        this._roundRect(ctx, px, py, tp.w, 12, 4);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        if (tp.progress > 0.01 && !tp.activated) {
+          ctx.fillStyle = col;
+          this._roundRect(ctx, px + 2, py + 2, (tp.w - 4) * tp.progress, 8, 3);
+          ctx.fill();
+        }
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        this._roundRect(ctx, px, py, tp.w, 12, 4);
+        ctx.stroke();
+
+        // Compact status badge floating above plate
+        const status = tp.activated ? `✓ ${tp.label}` : ready ? `STEP: ${tp.label}` : `LOCKED: ${tp.label}`;
+        ctx.font = "700 9.5px 'Trebuchet MS', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = col;
+        ctx.fillText(status, tp.x, py - 8);
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
     // PLATFORM BOUNDARY BUMPER POSTS
     // =========================================================================
     _drawBoundaries(ctx, level) {
@@ -1137,11 +1183,25 @@
           const rig = rigMap[p.rigId];
           const synced = rig ? rig.isSynced : true;
           const tooFast = rig ? rig.currentBpm > rig.targetBpm : false;
-          const accent = synced ? "#63e6d3" : tooFast ? "#ef6a5b" : "#f5c25b";
+          const accent = synced ? (p.laneColor || "#63e6d3") : tooFast ? "#ef6a5b" : "#f5c25b";
           const frameFill = synced ? "#1a4d54" : tooFast ? "#542722" : "#5a4220";
           const offset = ((p.beltOffset || 0) % 36 + 36) % 36;
 
           ctx.save();
+          // Lane identifier pill directly above conveyor belt when multi-lane
+          if (p.laneLabel) {
+            ctx.font = "700 9.5px 'Trebuchet MS', sans-serif";
+            const lw = ctx.measureText(p.laneLabel).width + 14;
+            ctx.fillStyle = "rgba(5, 18, 28, 0.88)";
+            ctx.strokeStyle = p.laneColor || accent;
+            ctx.lineWidth = 1.4;
+            this._roundRect(ctx, p.x + p.w * 0.5 - lw * 0.5, p.y - 24, lw, 17, 5);
+            ctx.fill();
+            ctx.stroke();
+            ctx.textAlign = "center";
+            ctx.fillStyle = p.laneColor || accent;
+            ctx.fillText(p.laneLabel, p.x + p.w * 0.5, p.y - 12);
+          }
           // Support legs extending cleanly down to the seafloor/water
           ctx.fillStyle = "#5c3f22";
           ctx.fillRect(p.x + 28, p.y + p.h, 14, 180);
@@ -2192,10 +2252,13 @@
       ctx.font = "700 11px 'Trebuchet MS', sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = isOpen ? (isAltar ? "#ffe29c" : "#63e6d3") : "#d8bd80";
+      const totalTargets = level.targetPlates ? level.targetPlates.length : 0;
       const lockMsg =
         relicsCollected < totalRelics
           ? `${relicsCollected}/${totalRelics} RELICS`
-          : `LOCKED · SYNC ${rigsSynced}/${totalRigs}`;
+          : rigsSynced < totalRigs
+            ? `LOCKED · SYNC ${rigsSynced}/${totalRigs}`
+            : `ACTIVATE TARGETS ${level.targetPlates ? level.targetPlates.filter((t) => t.activated).length : 0}/${totalTargets}`;
       const openMsg = g.requireActivation
         ? (g.activationProgress > 0.05 ? `ACTIVATING ${Math.round(g.activationProgress * 100)}%` : "STEP / [F] TO ACTIVATE")
         : (level.index === 0 ? "ENTER → DECK II" : "RING TO CLEAR!");
@@ -2583,6 +2646,27 @@
         ctx.fillText(allRigsSynced ? "✓ 1. SYNC 84 BPM" : "○ 1. SYNC 84 BPM", 840, 48);
         ctx.fillStyle = g.activated ? "#63e6d3" : allRigsSynced ? "#ffe29c" : "#9db6c2";
         ctx.fillText(g.activated ? "✓ 2. ACTIVATED!" : "○ 2. ACTIVATE TARGET", 840, 66);
+      } else if (level.targetPlates && level.targetPlates.length > 0) {
+        const totalTargets = level.targetPlates.length;
+        const targetsOk = game.targetsActivated >= totalTargets;
+        ctx.fillStyle = targetsOk ? "#63e6d3" : "#f8dc93";
+        ctx.fillText(`TARGETS ${game.targetsActivated}/${totalTargets}`, 840, 28);
+        for (let i = 0; i < totalTargets; i++) {
+          const tp = level.targetPlates[i];
+          const tx = 840 + (i === 0 ? -24 : 24);
+          ctx.fillStyle = tp.activated ? (tp.color || "#63e6d3") : "rgba(255,255,255,0.12)";
+          ctx.strokeStyle = tp.color || "#f8dc93";
+          ctx.lineWidth = 1.6;
+          this._roundRect(ctx, tx - 16, 35, 32, 16, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = "700 9px 'Trebuchet MS', sans-serif";
+          ctx.fillStyle = tp.activated ? "#0b1a22" : "#e8f3f7";
+          ctx.fillText(i === 0 ? "A" : "B", tx, 46);
+        }
+        ctx.font = "700 9px 'Trebuchet MS', sans-serif";
+        ctx.fillStyle = game.relicsCollected >= level.relics.length ? "#63e6d3" : "#c7dbe4";
+        ctx.fillText(`RELICS ${game.relicsCollected}/${level.relics.length}`, 840, 69);
       } else {
         ctx.fillStyle = "#f8dc93";
         ctx.fillText(`RELICS ${game.relicsCollected}/${level.relics.length}`, 840, 31);

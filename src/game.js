@@ -30,6 +30,7 @@
       this.deckPerfectSyncs = 0;
       this.relicsCollected = 0;
       this.rigsSynced = 0;
+      this.targetsActivated = 0;
       this.coinsCollected = 0;
       this.elapsedTime = 0;
       this.totalElapsedTime = 0;
@@ -121,6 +122,7 @@
       this.combo = 1;
       this.relicsCollected = 0;
       this.rigsSynced = 0;
+      this.targetsActivated = 0;
       this.coinsCollected = 0;
       this.elapsedTime = 0;
       this.deckActivations = 0;
@@ -435,9 +437,13 @@
       }
 
       this.rigsSynced = syncedCount;
+      const plates = this.level.targetPlates || [];
+      this.targetsActivated = plates.filter((tp) => tp.activated).length;
+      const platesReady = plates.length === 0 || this.targetsActivated >= plates.length;
       this.level.goal.open =
         this.relicsCollected >= this.level.relics.length &&
-        this.rigsSynced >= this.level.pendulums.length;
+        this.rigsSynced >= this.level.pendulums.length &&
+        platesReady;
 
       // Update moving rigging platforms & smooth proportional conveyor lanes
       const beltEase = dt > 0 ? 1 - Math.exp(-PC.CONVEYOR_EASE * dt) : 1;
@@ -1076,11 +1082,53 @@
         }
       }
 
+      // Independent Target Platform Plates (e.g. Level 2: TARGET A & TARGET B)
+      const plates = this.level.targetPlates || [];
+      if (plates.length > 0) {
+        const rigById = {};
+        for (const r of this.level.pendulums) rigById[r.id] = r;
+        let doneCount = 0;
+        for (const tp of plates) {
+          if (tp.activated) {
+            doneCount++;
+            continue;
+          }
+          const linkedRig = rigById[tp.rigId];
+          const rigOk = !linkedRig || linkedRig.isSynced;
+          const onPlate = Math.abs(cx - tp.x) <= tp.w * 0.5 + 10 && Math.abs(p.y + p.h - tp.y) <= 22;
+          if (onPlate) {
+            if (rigOk) {
+              const instant = this.input.isDown(["KeyF", "Enter"]);
+              tp.progress = instant ? 1 : GM.utils.clamp((tp.progress || 0) + (dt > 0 ? dt : 0.016) / 0.4, 0, 1);
+              if (tp.progress >= 1) {
+                tp.activated = true;
+                doneCount++;
+                this._registerActivation();
+                this._addScore(250);
+                this.audio.playTunedChime();
+                this.particles.spawnRing(tp.x, tp.y - 12, tp.color || "#63e6d3", 92);
+                this.particles.spawnBurst(tp.x, tp.y - 10, 18, { color: tp.color || "#f8dc93", minSpeed: 60, maxSpeed: 210, upwardBias: 90 });
+                this.particles.spawnCallout(tp.x, tp.y - 44, `${tp.label} ACTIVATED! +250`, tp.color || "#63e6d3", 1.14);
+              }
+            } else if (!tp.warnShown) {
+              tp.warnShown = true;
+              this.particles.spawnCallout(tp.x, tp.y - 42, `SYNC ${tp.label} LANE TO ${this.level.bpm} BPM!`, "#f5c25b", 1.0);
+            }
+          } else {
+            tp.progress = Math.max(0, (tp.progress || 0) - (dt > 0 ? dt : 0.016) * 2.0);
+            if (Math.abs(cx - tp.x) > tp.w) tp.warnShown = false;
+          }
+        }
+        this.targetsActivated = doneCount;
+      }
+
       // Goal Extraction Bell Hatch / Target Platform Activation Plate
       const g = this.level.goal;
+      const platesReady = plates.length === 0 || this.targetsActivated >= plates.length;
       const reqsMet =
         this.relicsCollected >= this.level.relics.length &&
-        this.rigsSynced >= this.level.pendulums.length;
+        this.rigsSynced >= this.level.pendulums.length &&
+        platesReady;
       const onGoalZone =
         Math.abs(cx - g.x) < 46 &&
         p.y + p.h >= g.y - 110 &&

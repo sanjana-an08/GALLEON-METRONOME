@@ -202,73 +202,67 @@
         { x: 1335, y: 430, w: 94, h: 22, kind: "phase", parity: "odd" },
         // Twin Pendulum Gallery
         { x: 1535, y: 520, w: 470, h: 300, kind: "solid" },
-        // Coupled Rigging Carriages driven by l2_p1 and l2_p2
+        // === CONVEYOR LANE A (PORT) — coupled to Pendulum Rig l2_p1 ===
         {
-          id: "m_l2_1",
+          id: "c_l2_1",
           rigId: "l2_p1",
-          x: 1595,
-          y: 410,
-          baseX: 1595,
-          baseY: 410,
-          prevX: 1595,
-          prevY: 410,
-          dx: 0,
-          dy: 0,
-          w: 102,
-          h: 22,
-          ampX: 0,
-          ampY: 24,
-          phaseOffset: 0,
-          kind: "moving",
+          laneLabel: "LANE A · PORT",
+          laneColor: "#63e6d3",
+          x: 1585,
+          y: 420,
+          w: 310,
+          h: 28,
+          kind: "conveyor",
+          beltSpeed: 32,
+          beltOffset: 0,
+          targetBeltSpeed: 32,
         },
+        // === SEPARATE TARGET PLATFORM A (PORT) ===
+        { x: 1920, y: 420, w: 140, h: 24, kind: "solid", role: "targetDeck", targetId: "tp_a" },
+        // Clockwork shaft approach
+        { x: 2080, y: 480, w: 170, h: 340, kind: "solid" },
+        // Moving carriage driven by Pendulum Rig l2_p2
         {
-          id: "m_l2_2",
+          id: "m_l2_mid",
           rigId: "l2_p2",
-          x: 1815,
-          y: 410,
-          baseX: 1815,
-          baseY: 410,
-          prevX: 1815,
-          prevY: 410,
+          x: 2305,
+          y: 425,
+          baseX: 2305,
+          baseY: 425,
+          prevX: 2305,
+          prevY: 425,
           dx: 0,
           dy: 0,
-          w: 102,
+          w: 112,
           h: 22,
-          ampX: 32,
-          ampY: 0,
+          ampX: 20,
+          ampY: 22,
           phaseOffset: 1,
           kind: "moving",
         },
-        // Clockwork shaft approach
-        { x: 2080, y: 480, w: 170, h: 340, kind: "solid" },
-        { x: 2320, y: 425, w: 105, h: 24, kind: "phase", parity: "even" },
         // Upper Bulkhead chamber
         { x: 2495, y: 425, w: 225, h: 395, kind: "solid" },
         // Relic 2 high beat platform
         { x: 2790, y: 365, w: 110, h: 24, kind: "phase", parity: "odd" },
         // Final pendulum deck
         { x: 2970, y: 430, w: 170, h: 390, kind: "solid" },
-        // Relic 3 final moving rigging carriage (driven by rig l2_p3)
+        // === CONVEYOR LANE B (STARBOARD) — coupled to Pendulum Rig l2_p3 ===
         {
-          id: "m_l2_3",
+          id: "c_l2_2",
           rigId: "l2_p3",
-          x: 3205,
-          y: 375,
-          baseX: 3205,
-          baseY: 375,
-          prevX: 3205,
-          prevY: 375,
-          dx: 0,
-          dy: 0,
-          w: 108,
-          h: 24,
-          ampX: 18,
-          ampY: 22,
-          phaseOffset: 0,
-          kind: "moving",
+          laneLabel: "LANE B · STARBOARD",
+          laneColor: "#f5a642",
+          x: 3060,
+          y: 385,
+          w: 300,
+          h: 28,
+          kind: "conveyor",
+          beltSpeed: 34,
+          beltOffset: 0,
+          targetBeltSpeed: 34,
         },
-        // Grand Chronometer Altar
-        { x: 3380, y: 390, w: 280, h: 430, kind: "solid" },
+        // === SEPARATE TARGET PLATFORM B (STARBOARD) & Grand Chronometer Altar ===
+        { x: 3380, y: 390, w: 280, h: 430, kind: "solid", role: "targetDeck", targetId: "tp_b" },
       ];
 
       const bulkheads = [
@@ -396,10 +390,37 @@
         },
       ];
 
+      const targetPlates = [
+        {
+          id: "tp_a",
+          label: "TARGET A",
+          rigId: "l2_p1",
+          x: 1990,
+          y: 420,
+          w: 82,
+          color: "#63e6d3",
+          activated: false,
+          progress: 0,
+          warnShown: false,
+        },
+        {
+          id: "tp_b",
+          label: "TARGET B",
+          rigId: "l2_p3",
+          x: 3445,
+          y: 390,
+          w: 82,
+          color: "#f5a642",
+          activated: false,
+          progress: 0,
+          warnShown: false,
+        },
+      ];
+
       const relics = [
         { x: 1248, y: 336, collected: false, label: "CORE I" },
         { x: 2845, y: 321, collected: false, label: "CORE II" },
-        { x: 3258, y: 331, collected: false, label: "CORE III" },
+        { x: 3210, y: 332, collected: false, label: "CORE III" },
       ];
 
       const coins = [
@@ -529,15 +550,17 @@
         bulkheads,
         obstacles,
         boundaries,
+        targetPlates,
         relics,
         coins,
         checkpoints,
         props,
         hints: [
           { x: 578, y: 355, text: "BULKHEAD LIFTS ON BEATS 3 & 4" },
-          { x: 1768, y: 120, text: "SYNC BOTH RIGS TO 112 BPM (TAB · Q/E · DRAG)" },
+          { x: 1740, y: 120, text: "SYNC LANE A & B TO 112 BPM (TAB · Q/E · DRAG)" },
+          { x: 1990, y: 365, text: "ACTIVATE TARGET A" },
           { x: 2600, y: 210, text: "OPEN ON BEATS 1 & 2" },
-          { x: 3055, y: 74, text: "SYNC TO 112 BPM TO UNLOCK ALTAR" },
+          { x: 3210, y: 268, text: "SYNC LANE B → TARGET B" },
         ],
       };
     },
