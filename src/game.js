@@ -719,14 +719,17 @@
           if (rig) {
             // Smooth continuous monotonic mapping — NO sudden jumps or reversals!
             // 58 BPM -> ~20 px/s gentle drift, 84 BPM -> 118 px/s steady cadence, 128 BPM -> ~168 px/s
+            const minSpd = plat.minSlowSpeed ?? 20;
+            const syncSpd = plat.syncSlowSpeed ?? 118;
+            const maxSpd = plat.maxSlowSpeed ?? 168;
             const bpm = rig.currentBpm;
             const req = rig.targetBpm;
             if (bpm <= req) {
               const t = GM.utils.clamp((bpm - rig.bpmMin) / Math.max(1, req - rig.bpmMin), 0, 1);
-              targetSpeed = GM.utils.lerp(20, 118, t);
+              targetSpeed = GM.utils.lerp(minSpd, syncSpd, t);
             } else {
               const t = GM.utils.clamp((bpm - req) / Math.max(1, rig.bpmMax - req), 0, 1);
-              targetSpeed = GM.utils.lerp(118, 168, t);
+              targetSpeed = GM.utils.lerp(syncSpd, maxSpd, t);
             }
           }
           const dir = plat.beltDir || 1;

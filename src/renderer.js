@@ -2091,20 +2091,55 @@
         // === GLOWING TARGET TEMPO NOTCH BRACKET ===
         if (typeof p.targetBpmRatio === "number") {
           const targetY = p.length * p.targetBpmRatio;
-          ctx.fillStyle = isSynced ? "rgba(99, 230, 211, 0.35)" : "rgba(248, 220, 147, 0.25)";
-          ctx.fillRect(-16, targetY - 10, 32, 20);
-          ctx.strokeStyle = isSynced ? "#63e6d3" : "#ffe29c";
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(-18, targetY - 8);
-          ctx.lineTo(-12, targetY - 8);
-          ctx.lineTo(-12, targetY + 8);
-          ctx.lineTo(-18, targetY + 8);
-          ctx.moveTo(18, targetY - 8);
-          ctx.lineTo(12, targetY - 8);
-          ctx.lineTo(12, targetY + 8);
-          ctx.lineTo(18, targetY + 8);
-          ctx.stroke();
+          if (p.largeTargetNotch) {
+            // Extra-large, unmistakable orange-gold synchronization zone for Level 2
+            const halfW = 24;
+            const halfH = 18;
+            ctx.fillStyle = isSynced ? "rgba(99, 230, 211, 0.34)" : "rgba(255, 148, 56, 0.32)";
+            this._roundRect(ctx, -halfW, targetY - halfH, halfW * 2, halfH * 2, 7);
+            ctx.fill();
+            ctx.strokeStyle = isSynced ? "#63e6d3" : "#ff9b42";
+            ctx.lineWidth = 3.5;
+            this._roundRect(ctx, -halfW, targetY - halfH, halfW * 2, halfH * 2, 7);
+            ctx.stroke();
+
+            // Bold outer brass target chevrons pointing directly inward
+            ctx.strokeStyle = isSynced ? "#a8fff3" : "#ffe29c";
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.moveTo(-halfW - 10, targetY - 6);
+            ctx.lineTo(-halfW - 3, targetY);
+            ctx.lineTo(-halfW - 10, targetY + 6);
+            ctx.moveTo(halfW + 10, targetY - 6);
+            ctx.lineTo(halfW + 3, targetY);
+            ctx.lineTo(halfW + 10, targetY + 6);
+            ctx.stroke();
+
+            // Crisp side label pointing to the exact target tempo
+            ctx.save();
+            ctx.translate(halfW + 16, targetY);
+            ctx.rotate(angle); // keep text upright while swinging!
+            ctx.font = "700 10px 'Trebuchet MS', sans-serif";
+            ctx.textAlign = "left";
+            ctx.fillStyle = isSynced ? "#63e6d3" : "#ffe29c";
+            ctx.fillText(isSynced ? "✓ SYNC" : `TARGET ${p.targetBpm}`, 0, 4);
+            ctx.restore();
+          } else {
+            ctx.fillStyle = isSynced ? "rgba(99, 230, 211, 0.35)" : "rgba(248, 220, 147, 0.25)";
+            ctx.fillRect(-16, targetY - 10, 32, 20);
+            ctx.strokeStyle = isSynced ? "#63e6d3" : "#ffe29c";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-18, targetY - 8);
+            ctx.lineTo(-12, targetY - 8);
+            ctx.lineTo(-12, targetY + 8);
+            ctx.lineTo(-18, targetY + 8);
+            ctx.moveTo(18, targetY - 8);
+            ctx.lineTo(12, targetY - 8);
+            ctx.lineTo(12, targetY + 8);
+            ctx.lineTo(18, targetY + 8);
+            ctx.stroke();
+          }
         }
 
         // Pulley end-cap at bottom tip of track
