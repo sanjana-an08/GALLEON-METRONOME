@@ -24,8 +24,8 @@ Open `index.html` directly in any modern browser (classic ordered scripts are us
 - Both **all 3 Chronometer Relics** and **all Ballast Rigs synchronized** are required to unlock each deck's Extraction Bell Hatch.
 
 ## Two-Level Progression
-1. **Deck I — The Flooded Gun Deck (`84 BPM`)**: Sync `2` ballast rigs (one starting slow at `~63 BPM`, one fast at `~118 BPM`) to lock their coupled platforms to `84 BPM` and gather 3 relics.
-2. **Deck II — The Chronometer Core (`112 BPM`)**: Sync `3` ballast rigs across twin pendulum galleries and bulkheads to align the moving ironwood carriages to `112 BPM` and unlock the Grand Chronometer Altar.
+1. **Level 1 — Sunlit Ship Deck (`84 BPM`, beginner-friendly)**: A bright single-screen wooden ship deck with **1 pendulum mechanism** (`65 → 84 BPM`), **1 coupled conveyor lane**, and **1 Target Platform** with the Extraction Bell (zero hazards!).
+2. **Deck II — The Chronometer Core (`112 BPM`)**: Sync `3` ballast rigs across twin pendulum galleries, steam vents, and bulkheads to align the moving ironwood carriages to `112 BPM`, gather 3 relics, and unlock the Grand Chronometer Altar.
 
 ## Project Structure
 ```text

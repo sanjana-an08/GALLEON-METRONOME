@@ -19,230 +19,119 @@
    */
   const LEVEL_FACTORIES = [
     // =========================================================================
-    // LEVEL 1: THE FLOODED GUN DECK (84 BPM — welcoming tempo)
+    // LEVEL 1: SUNLIT SHIP DECK (84 BPM — simple, bright, beginner-friendly)
+    // One wooden ship deck, one pendulum mechanism, one conveyor lane,
+    // and one target platform.
     // =========================================================================
     function createLevel1() {
       const platforms = [
-        // Starting quarterdeck
-        { x: 0, y: 580, w: 460, h: 200, kind: "solid" },
-        // Step deck
-        { x: 540, y: 540, w: 180, h: 36, kind: "solid" },
-        // Coupled Rigging-Ballast Moving Platform 1 (driven by rig l1_p1)
+        // 1. Bright starting wooden ship deck
+        { x: 40, y: 530, w: 470, h: 190, kind: "solid", role: "startDeck" },
+        // 2. Single animated conveyor lane coupled to pendulum mechanism l1_p1
         {
-          id: "m_l1_1",
+          id: "c_l1_1",
           rigId: "l1_p1",
-          x: 790,
-          y: 500,
-          baseX: 790,
-          baseY: 500,
-          prevX: 790,
-          prevY: 500,
-          dx: 0,
-          dy: 0,
-          w: 130,
-          h: 24,
-          ampX: 0,
-          ampY: 36,
-          phaseOffset: 0,
-          kind: "moving",
+          x: 530,
+          y: 530,
+          w: 350,
+          h: 32,
+          kind: "conveyor",
+          beltSpeed: -35,
+          beltOffset: 0,
         },
-        // Cannon rest deck
-        { x: 990, y: 520, w: 270, h: 260, kind: "solid" },
-        // Elevated beam for Relic 1
-        { x: 1140, y: 430, w: 100, h: 22, kind: "beam" },
-        // Twin beat bridge (alternating odd / even / odd)
-        { x: 1330, y: 490, w: 120, h: 24, kind: "phase", parity: "odd" },
-        { x: 1515, y: 455, w: 120, h: 24, kind: "phase", parity: "even" },
-        { x: 1700, y: 430, w: 120, h: 24, kind: "phase", parity: "odd" },
-        // Mid-ship checkpoint deck
-        { x: 1885, y: 460, w: 220, h: 320, kind: "solid" },
-        // Lower recovery deck
-        { x: 2175, y: 540, w: 320, h: 240, kind: "solid" },
-        // Upper rigging path for Relic 2 (reachable from either deck!)
-        { x: 2185, y: 445, w: 120, h: 22, kind: "beam" },
-        { x: 2350, y: 360, w: 120, h: 22, kind: "beam" },
-        // Pendulum deck
-        { x: 2565, y: 470, w: 200, h: 310, kind: "solid" },
-        // Final Moving Rigging Platform for Relic 3 (driven by rig l1_p2)
-        {
-          id: "m_l1_2",
-          rigId: "l1_p2",
-          x: 2835,
-          y: 430,
-          baseX: 2835,
-          baseY: 430,
-          prevX: 2835,
-          prevY: 430,
-          dx: 0,
-          dy: 0,
-          w: 112,
-          h: 24,
-          ampX: 20,
-          ampY: 22,
-          phaseOffset: 0.5,
-          kind: "moving",
-        },
-        // Goal Quarterdeck
-        { x: 3015, y: 450, w: 300, h: 330, kind: "solid" },
+        // 3. Single target platform with Extraction Bell
+        { x: 900, y: 505, w: 340, h: 215, kind: "solid", role: "targetDeck" },
       ];
 
-      const steamVents = [
-        // Beat 1 erupt, Beat 4 warn (0-indexed: activeBeat=0, warnBeat=3)
-        { x: 1055, y: 520, w: 34, height: 150, activeBeats: [0], warnBeats: [3], isActive: false, isWarning: false },
-        // Beat 3 erupt, Beat 2 warn
-        { x: 2335, y: 540, w: 34, height: 150, activeBeats: [2], warnBeats: [1], isActive: false, isWarning: false },
-      ];
-
-      const pendulums = [
-        // Opening Ballast Rig on Deck B — starts TOO SLOW (63 BPM), slide UP to 84 BPM!
-        {
-          id: "l1_p1",
-          pivotX: 630,
-          pivotY: 185,
-          length: 320,
-          radius: 22,
-          maxAngle: 0.48,
-          phaseOffset: 0,
-          bpmMin: 58,
-          bpmMax: 128,
-          targetBpm: 84,
-          targetBpmRatio: GM.utils.bpmToBallastRatio(84, 58, 128),
-          weightRatio: 0.96,
-          targetRatio: 0.96,
-          currentBpm: 63,
-          phaseAccum: 0,
-          angle: 0,
-          bobX: 630,
-          bobY: 492,
-          lastRatchetNotch: 10,
-          isSynced: false,
-          syncAwarded: false,
-          isHovered: false,
-          isDragging: false,
-          isFocused: false,
-        },
-        // Finale Ballast Rig on Deck H — starts TOO FAST (118 BPM), slide DOWN to 84 BPM!
-        {
-          id: "l1_p2",
-          pivotX: 2665,
-          pivotY: 165,
-          length: 262,
-          radius: 22,
-          maxAngle: 0.56,
-          phaseOffset: 0,
-          bpmMin: 58,
-          bpmMax: 128,
-          targetBpm: 84,
-          targetBpmRatio: GM.utils.bpmToBallastRatio(84, 58, 128),
-          weightRatio: 0.5,
-          targetRatio: 0.5,
-          currentBpm: 118,
-          phaseAccum: 0,
-          angle: 0,
-          bobX: 2665,
-          bobY: 296,
-          lastRatchetNotch: 5,
-          isSynced: false,
-          syncAwarded: false,
-          isHovered: false,
-          isDragging: false,
-          isFocused: false,
-        },
-      ];
-
+      // Zero hazards/obstacles on beginner Level 1
+      const steamVents = [];
       const bulkheads = [];
 
-      const relics = [
-        { x: 1190, y: 386, collected: false, label: "GEAR I" },
-        { x: 2410, y: 316, collected: false, label: "GEAR II" },
-        { x: 2890, y: 386, collected: false, label: "GEAR III" },
+      // ONE pendulum ballast mechanism controlling the conveyor lane tempo
+      const pendulums = [
+        {
+          id: "l1_p1",
+          pivotX: 405,
+          pivotY: 195,
+          length: 280,
+          radius: 22,
+          maxAngle: 0.42,
+          phaseOffset: 0,
+          bpmMin: 58,
+          bpmMax: 128,
+          targetBpm: 84,
+          targetBpmRatio: GM.utils.bpmToBallastRatio(84, 58, 128),
+          weightRatio: 0.94,
+          targetRatio: 0.94,
+          currentBpm: 65,
+          phaseAccum: 0,
+          angle: 0,
+          bobX: 405,
+          bobY: 458,
+          lastRatchetNotch: 9,
+          isSynced: false,
+          syncAwarded: false,
+          isHovered: false,
+          isDragging: false,
+          isFocused: false,
+        },
       ];
+
+      // No hidden relics required on Level 1 — just sync the pendulum & reach the Target Platform!
+      const relics = [];
 
       const coins = [
-        ...buildDoubloonArc(260, 520, 410, 520, 3, 28),
-        ...buildDoubloonArc(565, 485, 695, 485, 3, 30),
-        { x: 855, y: 446, collected: false },
-        ...buildDoubloonArc(1390, 425, 1760, 370, 3, 45),
-        { x: 2245, y: 392, collected: false },
-        ...buildDoubloonArc(2600, 410, 2730, 410, 2, 0),
-        { x: 3060, y: 392, collected: false },
+        { x: 255, y: 472, collected: false },
+        ...buildDoubloonArc(590, 476, 820, 476, 3, 28),
+        { x: 960, y: 452, collected: false },
       ];
 
-      const checkpoints = [
-        { x: 1995, y: 460, activated: false, ringPulse: 0 },
-      ];
+      const checkpoints = [];
 
+      // Clean, uncluttered sunlit galleon props
       const props = [
-        // Background rigging ropes & masts
-        { type: "mast", x: 310, y: 580, height: 520, sail: true },
-        { type: "mast", x: 1480, y: 760, height: 680, sail: true },
-        { type: "mast", x: 2620, y: 760, height: 650, sail: false },
-        { type: "ropeSpan", x1: 310, y1: 180, x2: 720, y2: 530, sag: 42, kind: "hemp" },
-        { type: "ropeSpan", x1: 310, y1: 230, x2: 1120, y2: 260, sag: 65, kind: "hemp" },
-        { type: "ropeSpan", x1: 1480, y1: 150, x2: 1995, y2: 390, sag: 48, kind: "hemp" },
-        { type: "ropeSpan", x1: 1480, y1: 210, x2: 2620, y2: 220, sag: 78, kind: "hemp" },
-        { type: "ropeSpan", x1: 2620, y1: 170, x2: 3175, y2: 325, sag: 52, kind: "hemp" },
-
-        // Wooden deck railings with sagging ropes
-        { type: "railing", x: 20, y: 580, w: 140, style: "wood" },
-        { type: "railing", x: 280, y: 580, w: 150, style: "wood" },
-        { type: "railing", x: 1895, y: 460, w: 80, style: "wood" },
-        { type: "railing", x: 3030, y: 450, w: 95, style: "wood" },
-
-        // Deck metallic mechanisms & pulleys
-        { type: "shipWheel", x: 410, y: 580, r: 42 },
-        { type: "pulley", x: 855, y: 120, length: 240 },
-        { type: "pulley", x: 1620, y: 90, length: 190 },
-        { type: "porthole", x: 1090, y: 590, r: 22 },
-        { type: "porthole", x: 1200, y: 590, r: 22 },
-        { type: "porthole", x: 1995, y: 535, r: 24 },
-        { type: "porthole", x: 2320, y: 615, r: 22 },
-        { type: "porthole", x: 3175, y: 530, r: 26 },
-
-        // Cannons, barrels, anchors & lanterns
-        { type: "cannon", x: 195, y: 580, flip: false },
-        { type: "barrel", x: 360, y: 580 },
-        { type: "coral", x: 420, y: 580, color: "#4ed9c2" },
-        { type: "lantern", x: 630, y: 245, length: 110, style: "brass" },
-        { type: "anchor", x: 745, y: 540, tilt: -0.25 },
-        { type: "cannon", x: 1195, y: 520, flip: true },
-        { type: "coral", x: 1018, y: 520, color: "#e88a6d" },
-        { type: "lantern", x: 1575, y: 205, length: 98, style: "brass" },
-        { type: "barrel", x: 1920, y: 460 },
-        { type: "lantern", x: 2240, y: 175, length: 95, style: "brass" },
-        { type: "coral", x: 2455, y: 540, color: "#58e0c9" },
-        { type: "barrel", x: 3045, y: 450 },
-        { type: "lantern", x: 3255, y: 190, length: 105, style: "brass" },
+        { type: "mast", x: 220, y: 530, height: 420, sail: true },
+        { type: "ropeSpan", x1: 220, y1: 185, x2: 405, y2: 195, sag: 28, kind: "hemp" },
+        { type: "ropeSpan", x1: 405, y1: 195, x2: 1070, y2: 350, sag: 56, kind: "hemp" },
+        { type: "railing", x: 64, y: 530, w: 130, style: "wood" },
+        { type: "railing", x: 1130, y: 505, w: 90, style: "wood" },
+        { type: "shipWheel", x: 145, y: 530, r: 36 },
+        { type: "barrel", x: 278, y: 530 },
+        { type: "porthole", x: 165, y: 605, r: 22 },
+        { type: "porthole", x: 380, y: 605, r: 22 },
+        { type: "porthole", x: 1070, y: 585, r: 24 },
+        { type: "coral", x: 938, y: 505, color: "#58e0c9" },
+        { type: "lantern", x: 1070, y: 205, length: 92, style: "brass" },
       ];
 
       return {
         index: 0,
         id: 1,
-        roman: "DECK I",
-        name: "The Flooded Gun Deck",
-        subtitle: "84 BPM · Find the rhythm & gather 3 Relics",
+        roman: "LEVEL 1",
+        name: "Sunlit Ship Deck",
+        subtitle: "84 BPM · Sync the pendulum to run the conveyor to the Target Platform!",
         bpm: 84,
-        worldWidth: 3315,
-        worldHeight: 760,
-        waterLineY: 722,
-        spawn: { x: 96, y: 520 },
-        goal: { x: 3175, y: 450, w: 76, h: 106, open: false, style: "divingBell" },
+        worldWidth: 1280,
+        worldHeight: 720,
+        waterLineY: 688,
+        spawn: { x: 105, y: 470 },
+        goal: { x: 1070, y: 505, w: 76, h: 106, open: false, style: "divingBell" },
         theme: {
-          skyTop: "#093347",
-          skyMid: "#0d4a5e",
-          skyBot: "#031520",
-          rayColor: "rgba(122, 245, 232, 0.13)",
+          skyTop: "#1a849e",
+          skyMid: "#115e77",
+          skyBot: "#083044",
+          rayColor: "rgba(218, 255, 248, 0.22)",
           tintAccent: "#63e6d3",
-          brassGlow: "#f5ca72",
-          waterColor: "rgba(6, 46, 62, 0.8)",
-          waterRim: "rgba(122, 245, 232, 0.68)",
-          fogColor: "rgba(4, 24, 34, 0.34)",
-          deckStyle: "oak",
+          brassGlow: "#ffe29c",
+          waterColor: "rgba(12, 82, 102, 0.72)",
+          waterRim: "rgba(165, 252, 245, 0.78)",
+          fogColor: "rgba(8, 42, 56, 0.2)",
+          deckStyle: "brightOak",
           ambientKind: "fish",
-          ridgeColor: "rgba(5, 28, 39, 0.62)",
-          hullRibColor: "rgba(38, 25, 16, 0.42)",
-          particleColor: "rgba(162, 250, 242, 0.55)",
-          lanternGlow: "rgba(255, 224, 138, 0.46)",
+          ridgeColor: "rgba(10, 62, 78, 0.42)",
+          hullRibColor: "rgba(92, 62, 34, 0.24)",
+          particleColor: "rgba(220, 255, 250, 0.65)",
+          lanternGlow: "rgba(255, 232, 152, 0.48)",
         },
         platforms,
         steamVents,
@@ -253,11 +142,10 @@
         checkpoints,
         props,
         hints: [
-          { x: 220, y: 468, text: "A / D MOVE  ·  SPACE JUMP" },
-          { x: 630, y: 126, text: "SLIDE WEIGHT TO 84 BPM TO SYNC BRIDGE →" },
-          { x: 1055, y: 345, text: "SHIFT / J / R-CLICK : BEAT DASH" },
-          { x: 1575, y: 350, text: "STEP WITH THE TICK-TOCK" },
-          { x: 2665, y: 108, text: "LOWER WEIGHT TO 84 BPM ↓" },
+          { x: 185, y: 422, text: "A / D MOVE  ·  SPACE JUMP" },
+          { x: 405, y: 128, text: "DRAG WEIGHT OR Q / E → 84 BPM" },
+          { x: 705, y: 420, text: "CONVEYOR LANE" },
+          { x: 1070, y: 325, text: "TARGET PLATFORM" },
         ],
       };
     },

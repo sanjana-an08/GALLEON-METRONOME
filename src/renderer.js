@@ -902,6 +902,93 @@
       for (const r of level.pendulums) rigMap[r.id] = r;
 
       for (const p of level.platforms) {
+        if (p.kind === "conveyor") {
+          const rig = rigMap[p.rigId];
+          const synced = rig ? rig.isSynced : true;
+          const tooFast = rig ? rig.currentBpm > rig.targetBpm : false;
+          const accent = synced ? "#63e6d3" : tooFast ? "#ef6a5b" : "#f5c25b";
+          const frameFill = synced ? "#1a4d54" : tooFast ? "#542722" : "#5a4220";
+          const offset = ((p.beltOffset || 0) % 36 + 36) % 36;
+
+          ctx.save();
+          // Support legs extending cleanly down to the seafloor/water
+          ctx.fillStyle = "#5c3f22";
+          ctx.fillRect(p.x + 28, p.y + p.h, 14, 180);
+          ctx.fillRect(p.x + p.w - 42, p.y + p.h, 14, 180);
+          ctx.fillStyle = "#8a6230";
+          ctx.fillRect(p.x + 26, p.y + p.h, 18, 6);
+          ctx.fillRect(p.x + p.w - 44, p.y + p.h, 18, 6);
+
+          // Main conveyor belt housing
+          if (synced) {
+            ctx.shadowColor = "#63e6d3";
+            ctx.shadowBlur = 14 + metro.pulse * 8;
+          }
+          ctx.fillStyle = frameFill;
+          this._roundRect(ctx, p.x, p.y, p.w, p.h, p.h * 0.5);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          // Clip inner belt track for animated directional chevrons
+          ctx.save();
+          this._roundRect(ctx, p.x + 6, p.y + 4, p.w - 12, p.h - 8, (p.h - 8) * 0.5);
+          ctx.clip();
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 3;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          const dir = p.beltSpeed >= 0 ? 1 : -1;
+          for (let sx = p.x - 36 + offset; sx < p.x + p.w + 36; sx += 36) {
+            ctx.beginPath();
+            ctx.moveTo(sx - dir * 7, p.y + 9);
+            ctx.lineTo(sx + dir * 5, p.y + p.h * 0.5);
+            ctx.lineTo(sx - dir * 7, p.y + p.h - 9);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // Outer brass rail outline
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 2.5;
+          this._roundRect(ctx, p.x, p.y, p.w, p.h, p.h * 0.5);
+          ctx.stroke();
+
+          // Spinning roller drums at both ends
+          const rollerAngle = (p.beltOffset || 0) * 0.18;
+          for (const rx of [p.x + p.h * 0.5, p.x + p.w - p.h * 0.5]) {
+            ctx.save();
+            ctx.translate(rx, p.y + p.h * 0.5);
+            ctx.rotate(rollerAngle);
+            ctx.fillStyle = "#d9a94e";
+            ctx.beginPath();
+            ctx.arc(0, 0, p.h * 0.34, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#2b1b0a";
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-p.h * 0.28, 0);
+            ctx.lineTo(p.h * 0.28, 0);
+            ctx.moveTo(0, -p.h * 0.28);
+            ctx.lineTo(0, p.h * 0.28);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Clear beginner status label directly under the belt
+          ctx.font = "700 10.5px 'Trebuchet MS', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = accent;
+          const label = synced
+            ? "CONVEYOR SYNCED ›››"
+            : tooFast
+              ? "TOO FAST · LOWER WEIGHT"
+              : "‹‹ STALLED · SYNC PENDULUM TO 84 BPM";
+          ctx.fillText(label, p.x + p.w * 0.5, p.y + p.h + 18);
+          ctx.restore();
+          continue;
+        }
+
         if (p.kind === "moving") {
           const rig = rigMap[p.rigId];
           const synced = rig ? rig.isSynced : true;
@@ -1025,13 +1112,14 @@
           continue;
         }
 
-        // Solid oak deck / beam (Level 1: weathered oak + moss & barnacles; Level 2: tarred ironwood + copper plates)
+        // Solid oak deck / beam (Level 1: bright sunlit honey-oak; Level 2: tarred ironwood)
         const isIronwood = level.theme.deckStyle === "ironwood";
+        const isBrightOak = level.theme.deckStyle === "brightOak";
         ctx.save();
 
         // Diagonal wooden knee-braces / iron gussets supporting elevated platforms
         if (p.kind === "beam" || p.h < 60) {
-          ctx.strokeStyle = isIronwood ? "#4d3826" : "#3a2414";
+          ctx.strokeStyle = isIronwood ? "#4d3826" : isBrightOak ? "#87572c" : "#3a2414";
           ctx.lineWidth = 6;
           ctx.beginPath();
           ctx.moveTo(p.x + 12, p.y + p.h);
@@ -1046,6 +1134,10 @@
           woodGrad.addColorStop(0, p.kind === "beam" ? "#5c4435" : "#402d24");
           woodGrad.addColorStop(0.26, "#281c18");
           woodGrad.addColorStop(1, "#120c0c");
+        } else if (isBrightOak) {
+          woodGrad.addColorStop(0, "#d49a57");
+          woodGrad.addColorStop(0.22, "#a96e35");
+          woodGrad.addColorStop(1, "#5c3919");
         } else {
           woodGrad.addColorStop(0, p.kind === "beam" ? "#96693d" : "#78512f");
           woodGrad.addColorStop(0.28, "#4f341e");
@@ -1055,10 +1147,15 @@
         this._roundRect(ctx, p.x, p.y, p.w, p.h, 4);
         ctx.fill();
 
-        // Top sunlit deck trim / copper rim
-        ctx.fillStyle = isIronwood ? "#b37c3b" : "#b0824d";
+        // Top sunlit deck trim / copper rim (brighter highlight on Target Platform!)
+        const isTarget = p.role === "targetDeck";
+        ctx.fillStyle = isTarget ? "#63e6d3" : isBrightOak ? "#f2c67c" : isIronwood ? "#b37c3b" : "#b0824d";
         ctx.fillRect(p.x, p.y, p.w, 6);
-        ctx.fillStyle = isIronwood ? "rgba(255, 198, 112, 0.36)" : "rgba(122, 245, 232, 0.34)";
+        ctx.fillStyle = isTarget
+          ? "rgba(218, 255, 248, 0.7)"
+          : isIronwood
+            ? "rgba(255, 198, 112, 0.36)"
+            : "rgba(255, 244, 210, 0.48)";
         ctx.fillRect(p.x, p.y, p.w, 2);
 
         // Wood plank seams & iron bolts
@@ -1243,7 +1340,7 @@
 
       ctx.save();
       for (const plat of level.platforms) {
-        if (plat.kind !== "moving" || !plat.rigId) continue;
+        if ((plat.kind !== "moving" && plat.kind !== "conveyor") || !plat.rigId) continue;
         const rig = rigMap[plat.rigId];
         if (!rig) continue;
 
@@ -1700,6 +1797,19 @@
         ctx.beginPath();
         ctx.arc(gx, gy - 58, 12, 0, Math.PI * 2);
         ctx.fill();
+      } else if (totalRelics === 0) {
+        // Level 1 beginner goal shows a clear amber sync padlock circle
+        ctx.fillStyle = "#0e1e26";
+        ctx.beginPath();
+        ctx.arc(gx, gy - 58, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#f5c25b";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.font = "700 9px 'Trebuchet MS', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#f8dc93";
+        ctx.fillText("84 BPM", gx, gy - 55);
       } else {
         for (let i = 0; i < totalRelics; i++) {
           const sx = gx + (i - 1) * 19;
@@ -2115,24 +2225,35 @@
       ctx.lineTo(754, 74);
       ctx.stroke();
 
-      // Relics section (right side of center panel)
+      // Relics / Objective section (right side of center panel)
       ctx.textAlign = "center";
       ctx.font = "700 10px 'Trebuchet MS', sans-serif";
-      ctx.fillStyle = "#f8dc93";
-      ctx.fillText(`RELICS ${game.relicsCollected}/${level.relics.length}`, 840, 31);
-      for (let i = 0; i < level.relics.length; i++) {
-        const rx = 840 + (i - 1) * 38;
-        const ry = 55;
-        const got = level.relics[i].collected;
-        this._drawGear(
-          ctx,
-          rx,
-          ry,
-          12,
-          7,
-          got ? game.metronome.totalTime * 1.6 : 0,
-          got ? "#63e6d3" : "rgba(224, 180, 92, 0.25)"
-        );
+      if (level.relics.length === 0) {
+        ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#f8dc93";
+        ctx.fillText("OBJECTIVE", 840, 31);
+        ctx.font = "700 11px 'Trebuchet MS', sans-serif";
+        ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#d9e9f0";
+        ctx.fillText(allRigsSynced ? "REACH BELL →" : "SYNC PENDULUM", 840, 52);
+        ctx.font = "700 9.5px 'Trebuchet MS', sans-serif";
+        ctx.fillStyle = "#9db6c2";
+        ctx.fillText("BEGINNER DECK", 840, 68);
+      } else {
+        ctx.fillStyle = "#f8dc93";
+        ctx.fillText(`RELICS ${game.relicsCollected}/${level.relics.length}`, 840, 31);
+        for (let i = 0; i < level.relics.length; i++) {
+          const rx = 840 + (i - 1) * 38;
+          const ry = 55;
+          const got = level.relics[i].collected;
+          this._drawGear(
+            ctx,
+            rx,
+            ry,
+            12,
+            7,
+            got ? game.metronome.totalTime * 1.6 : 0,
+            got ? "#63e6d3" : "rgba(224, 180, 92, 0.25)"
+          );
+        }
       }
 
       // -----------------------------------------------------------------------

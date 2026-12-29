@@ -418,8 +418,22 @@
         this.relicsCollected >= this.level.relics.length &&
         this.rigsSynced >= this.level.pendulums.length;
 
-      // Update moving rigging platforms coupled directly to their ballast rig's live phase & BPM
+      // Update moving rigging platforms & conveyor lanes coupled directly to their ballast rig's live BPM
       for (const plat of this.level.platforms) {
+        if (plat.kind === "conveyor") {
+          const rig = rigById[plat.rigId];
+          if (rig && rig.isSynced) {
+            plat.beltSpeed = 128; // smooth forward carry to Target Platform!
+          } else if (rig && rig.currentBpm > rig.targetBpm) {
+            plat.beltSpeed = 230; // erratic fast belt!
+          } else {
+            plat.beltSpeed = -42; // stalled / creeping backward!
+          }
+          plat.beltOffset = (plat.beltOffset + plat.beltSpeed * dt) % 36;
+          plat.dx = plat.beltSpeed * dt;
+          plat.dy = 0;
+          continue;
+        }
         if (plat.kind !== "moving") continue;
         plat.prevX = plat.x;
         plat.prevY = plat.y;
@@ -821,8 +835,24 @@
       const p = this.player;
       const oddActive = this.metronome.isOddBeat();
 
-      // Solid timber decks, beams, phasing planks, & coupled moving rigging platforms
+      // Solid timber decks, beams, phasing planks, moving rigging platforms, & conveyor lanes
       for (const plat of this.level.platforms) {
+        if (plat.kind === "conveyor") {
+          if (
+            p.vy >= 0 &&
+            p.x + p.w > plat.x + 2 &&
+            p.x < plat.x + plat.w - 2 &&
+            prevBottom <= plat.y + 16 &&
+            p.y + p.h >= plat.y
+          ) {
+            p.y = plat.y - p.h;
+            p.vy = 0;
+            p.onGround = true;
+            p.ridingPlatform = plat;
+          }
+          continue;
+        }
+
         if (plat.kind === "moving") {
           if (
             p.vy >= 0 &&
