@@ -566,6 +566,21 @@
         const speed = b.isClosed ? 680 : 520;
         b.y = GM.utils.approach(b.y, targetY, speed * dt);
       }
+
+      // Moving cannon ballast carts traveling smoothly along deck rails
+      for (const ob of this.level.obstacles || []) {
+        if (ob.kind !== "movingBallast") continue;
+        const prevX = ob.x;
+        ob.x += ob.dir * ob.speed * dt;
+        if (ob.x <= ob.minX) {
+          ob.x = ob.minX;
+          ob.dir = 1;
+        } else if (ob.x >= ob.maxX) {
+          ob.x = ob.maxX;
+          ob.dir = -1;
+        }
+        ob.wheelAngle = (ob.wheelAngle || 0) + (ob.x - prevX) / 9;
+      }
     }
 
     _projectRatioOntoRod(p, worldX, worldY) {
@@ -1051,6 +1066,23 @@
 
       // Stationary cannon ballast stacks & platform boundary bumper posts (standable on top!)
       for (const ob of this.level.obstacles || []) {
+        if (ob.kind === "movingBallast") {
+          // Skillful bounce when hopping onto the top of a rolling cannon ballast cart
+          if (
+            p.vy >= 0 &&
+            p.x + p.w > ob.x + 4 &&
+            p.x < ob.x + ob.w - 4 &&
+            prevBottom <= ob.y + 12 &&
+            p.y + p.h >= ob.y
+          ) {
+            p.y = ob.y - p.h;
+            p.vy = -420;
+            p.onGround = false;
+            this.audio.playBumperClink();
+            this.particles.spawnBurst(p.getCenterX(), ob.y, 7, { color: "#f8dc93", minSpeed: 40, maxSpeed: 130, life: 0.3 });
+          }
+          continue;
+        }
         if (
           p.vy >= 0 &&
           p.x + p.w > ob.x + 2 &&
@@ -1089,6 +1121,7 @@
         list.push({ x: b.x, y: b.y, w: b.w, h: b.h, isDeck: false, isBulkhead: true, isClosed: b.isClosed, isObstacle: false });
       }
       for (const ob of this.level.obstacles || []) {
+        if (ob.kind === "movingBallast") continue; // handled as dynamic hazard / bounce top
         list.push({ x: ob.x, y: ob.y, w: ob.w, h: ob.h, isDeck: false, isBulkhead: false, isObstacle: true, ref: ob });
       }
       for (const bd of this.level.boundaries || []) {
@@ -1310,6 +1343,18 @@
         if (GM.utils.aabbOverlap(p, jet)) {
           const side = p.getCenterX() < v.x + v.w * 0.5 ? -1 : 1;
           this._damagePlayer(false, "SCALDED!", { vx: side * 200, vy: -390 });
+          return;
+        }
+      }
+
+      // Moving cannon ballast carts (forgiving inner hitbox + directional knockback)
+      for (const ob of this.level.obstacles || []) {
+        if (ob.kind !== "movingBallast") continue;
+        const hb = { x: ob.x + 5, y: ob.y + 6, w: ob.w - 10, h: ob.h - 6 };
+        if (GM.utils.aabbOverlap(p, hb)) {
+          const side = p.getCenterX() < ob.x + ob.w * 0.5 ? -1 : 1;
+          p.x = side < 0 ? ob.x - p.w - 1 : ob.x + ob.w + 1;
+          this._damagePlayer(false, "BALLAST IMPACT!", { vx: side * 260, vy: -310 });
           return;
         }
       }

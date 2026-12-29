@@ -856,6 +856,93 @@
     _drawObstacles(ctx, level, metro) {
       if (!level.obstacles) return;
       for (const ob of level.obstacles) {
+        if (ob.kind === "movingBallast") {
+          ctx.save();
+          const baseY = ob.y + ob.h;
+          const railLeft = ob.minX;
+          const railRight = ob.maxX + ob.w;
+
+          // Recessed brass guide rail showing full patrol path
+          ctx.fillStyle = "rgba(38, 22, 16, 0.72)";
+          ctx.fillRect(railLeft, baseY - 4, railRight - railLeft, 5);
+          ctx.strokeStyle = "rgba(242, 118, 91, 0.48)";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(railLeft, baseY - 4, railRight - railLeft, 5);
+          // Tiny brass rail end-bumpers
+          ctx.fillStyle = "#c99a45";
+          ctx.fillRect(railLeft - 3, baseY - 11, 5, 11);
+          ctx.fillRect(railRight - 2, baseY - 11, 5, 11);
+
+          // Subtle coral-amber danger glow under rolling cart
+          const glowR = 28 + metro.pulse * 8;
+          const cx = ob.x + ob.w * 0.5;
+          const glow = ctx.createRadialGradient(cx, ob.y + ob.h * 0.45, 4, cx, ob.y + ob.h * 0.45, glowR);
+          glow.addColorStop(0, "rgba(242, 106, 91, 0.42)");
+          glow.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(cx, ob.y + ob.h * 0.45, glowR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Cast-iron rolling carriage chassis
+          ctx.fillStyle = "#3d2b22";
+          this._roundRect(ctx, ob.x, baseY - 19, ob.w, 13, 3);
+          ctx.fill();
+          ctx.strokeStyle = "#f2765b";
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+
+          // Heavy iron cannonball sphere seated on carriage
+          const br = 12;
+          const by = baseY - 22;
+          const bGrad = ctx.createRadialGradient(cx - 4, by - 4, 2, cx, by, br);
+          bGrad.addColorStop(0, "#8f9aa6");
+          bGrad.addColorStop(0.5, "#3a434c");
+          bGrad.addColorStop(1, "#13171b");
+          ctx.fillStyle = bGrad;
+          ctx.beginPath();
+          ctx.arc(cx, by, br, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#0d1115";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          // Pulsing coral caution beacon on top of cannonball
+          ctx.fillStyle = metro.pulse > 0.3 ? "#ffb09c" : "#ef6a5b";
+          ctx.beginPath();
+          ctx.arc(cx, by - br + 1, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Spinning flanged iron wheels
+          const wr = 7;
+          const wAngle = ob.wheelAngle || 0;
+          for (const wx of [ob.x + 9, ob.x + ob.w - 9]) {
+            ctx.save();
+            ctx.translate(wx, baseY - wr + 1);
+            ctx.rotate(wAngle);
+            ctx.fillStyle = "#22292f";
+            ctx.strokeStyle = "#c99a45";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(0, 0, wr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-wr + 2, 0);
+            ctx.lineTo(wr - 2, 0);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Travel direction chevron cue
+          ctx.font = "700 10px 'Trebuchet MS', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#ffd3c4";
+          ctx.fillText(ob.dir > 0 ? "›" : "‹", cx, ob.y - 8);
+          ctx.restore();
+          continue;
+        }
+
         ctx.save();
         const cx = ob.x + ob.w * 0.5;
         const baseY = ob.y + ob.h;

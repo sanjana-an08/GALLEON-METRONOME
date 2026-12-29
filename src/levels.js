@@ -299,7 +299,51 @@
       ];
 
       const obstacles = [
+        // Stationary intro ballast on starting foyer
         { id: "ob_l2_1", x: 255, y: 548, w: 46, h: 32, kind: "cannonBallast", label: "BALLAST" },
+        // Moving Cannon Ballast Carts rolling along brass deck rails across Level 2!
+        {
+          id: "mb_l2_1",
+          x: 440,
+          y: 526,
+          w: 44,
+          h: 34,
+          minX: 422,
+          maxX: 650,
+          speed: 105,
+          dir: 1,
+          wheelAngle: 0,
+          kind: "movingBallast",
+          label: "BALLAST",
+        },
+        {
+          id: "mb_l2_2",
+          x: 1620,
+          y: 486,
+          w: 46,
+          h: 34,
+          minX: 1550,
+          maxX: 1938,
+          speed: 122,
+          dir: 1,
+          wheelAngle: 0,
+          kind: "movingBallast",
+          label: "BALLAST",
+        },
+        {
+          id: "mb_l2_3",
+          x: 2520,
+          y: 391,
+          w: 44,
+          h: 34,
+          minX: 2505,
+          maxX: 2662,
+          speed: 96,
+          dir: -1,
+          wheelAngle: 0,
+          kind: "movingBallast",
+          label: "BALLAST",
+        },
       ];
 
       const boundaries = [
