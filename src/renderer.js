@@ -115,6 +115,11 @@
       // Subtle vignette & beat pulse edge glow
       this._drawAtmosphereOverlay(ctx, level, metro);
 
+      // Distinct celebratory Victory Animations behind the overlay cards!
+      if (game.state === GM.CONFIG.STATES.LEVEL_COMPLETE || game.state === GM.CONFIG.STATES.VICTORY) {
+        this._drawVictoryAnimation(ctx, game);
+      }
+
       // Diegetic HUD (only during gameplay / paused / level complete / gameover)
       if (game.state !== GM.CONFIG.STATES.TITLE) {
         this._drawHUD(ctx, game);
@@ -500,6 +505,18 @@
         ctx.lineTo(Math.cos(sa) * radius * 0.46, Math.sin(sa) * radius * 0.46);
         ctx.stroke();
       }
+
+      // Subtle inner brass bevel rim & sheen arc
+      if (radius >= 20) {
+        ctx.strokeStyle = "rgba(255, 240, 200, 0.28)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.72, -0.8, 0.7);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -733,8 +750,9 @@
           ctx.fill();
           ctx.restore();
         } else if (pr.type === "rustGear") {
-          // Corroded, oxidized iron & rust gear (slow grinding or jammed crooked!)
-          const rot = pr.dir === 0 ? 0.24 : metro.gearRotation * pr.dir * (pr.speed || 0.4);
+          // Corroded, oxidized iron & rust gear (slow grinding, or jammed with beat shudder!)
+          const shudder = pr.dir === 0 ? Math.sin(metro.totalTime * 28) * metro.pulse * 0.04 : 0;
+          const rot = pr.dir === 0 ? 0.24 + shudder : metro.gearRotation * pr.dir * (pr.speed || 0.4);
           this._drawGear(ctx, pr.x, pr.y, pr.r, pr.teeth, rot, "rgba(110, 56, 34, 0.72)");
           ctx.save();
           ctx.translate(pr.x, pr.y);
@@ -1443,7 +1461,7 @@
           ctx.fill();
           ctx.shadowBlur = 0;
 
-          // Clip inner belt track for animated directional chevrons
+          // Clip inner belt track for animated directional chevrons & traveling sheen wave
           ctx.save();
           this._roundRect(ctx, p.x + 6, p.y + 4, p.w - 12, p.h - 8, (p.h - 8) * 0.5);
           ctx.clip();
@@ -1457,6 +1475,28 @@
             ctx.moveTo(sx - dir * 7, p.y + 9);
             ctx.lineTo(sx + dir * 5, p.y + p.h * 0.5);
             ctx.lineTo(sx - dir * 7, p.y + p.h - 9);
+            ctx.stroke();
+          }
+          // Luminous underwater sheen sweeping across synced belt surface
+          if (synced) {
+            const sheenX = p.x + (((metro.totalTime * 110 * dir) % p.w) + p.w) % p.w;
+            const sg = ctx.createLinearGradient(sheenX - 40, 0, sheenX + 40, 0);
+            sg.addColorStop(0, "rgba(255,255,255,0)");
+            sg.addColorStop(0.5, "rgba(210, 255, 250, 0.28)");
+            sg.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.fillStyle = sg;
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+          }
+          ctx.restore();
+
+          // Rising underwater bubble puffs from both conveyor roller drums
+          ctx.save();
+          for (const rx of [p.x + p.h * 0.5, p.x + p.w - p.h * 0.5]) {
+            const bp = ((metro.totalTime * 1.4 + rx * 0.01) % 1);
+            ctx.strokeStyle = `rgba(180, 250, 245, ${(1 - bp) * 0.55})`;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(rx + Math.sin(metro.totalTime * 5 + rx) * 4, p.y - 4 - bp * 26, 2.2 + bp * 2, 0, Math.PI * 2);
             ctx.stroke();
           }
           ctx.restore();
@@ -3083,6 +3123,72 @@
       ctx.textAlign = "center";
       ctx.fillStyle = color;
       ctx.fillText(text, this.W * 0.5, y + 19);
+      ctx.restore();
+    }
+
+    _drawVictoryAnimation(ctx, game) {
+      const t = game.victoryAnimTimer || game.metronome.totalTime;
+      const cx = this.W * 0.5;
+      const cy = this.H * 0.5;
+      const isLevel2 = game.currentLevelIndex === 1 || game.state === GM.CONFIG.STATES.VICTORY;
+
+      ctx.save();
+      if (!isLevel2) {
+        // === LEVEL 1 VICTORY: SUNLIT SEAFOAM & GOLD SURFACE BEACON ===
+        const rayCount = 12;
+        ctx.translate(cx, cy);
+        ctx.rotate(t * 0.22);
+        for (let i = 0; i < rayCount; i++) {
+          const a = (i / rayCount) * Math.PI * 2;
+          const rg = ctx.createLinearGradient(0, 0, Math.cos(a) * 620, Math.sin(a) * 620);
+          rg.addColorStop(0, "rgba(122, 250, 238, 0.24)");
+          rg.addColorStop(0.55, "rgba(248, 220, 147, 0.1)");
+          rg.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a - 0.11) * 640, Math.sin(a - 0.11) * 640);
+          ctx.lineTo(Math.cos(a + 0.11) * 640, Math.sin(a + 0.11) * 640);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Expanding gentle concentric seafoam rings
+        ctx.rotate(-t * 0.22);
+        for (let r = 0; r < 3; r++) {
+          const prog = (t * 0.55 + r / 3) % 1;
+          ctx.strokeStyle = `rgba(99, 230, 211, ${(1 - prog) * 0.48})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 120 + prog * 360, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else {
+        // === LEVEL 2 VICTORY: GRAND CHRONOMETER CORE AWAKENING ===
+        // Brilliant vertical golden liberation beam
+        const beamW = 240 + Math.sin(t * 2.5) * 32;
+        const bg = ctx.createLinearGradient(cx - beamW * 0.5, 0, cx + beamW * 0.5, 0);
+        bg.addColorStop(0, "rgba(255, 168, 72, 0)");
+        bg.addColorStop(0.5, "rgba(255, 226, 152, 0.28)");
+        bg.addColorStop(1, "rgba(255, 168, 72, 0)");
+        ctx.fillStyle = bg;
+        ctx.fillRect(cx - beamW * 0.5, 0, beamW, this.H);
+
+        // Twin counter-rotating celestial golden astrolabe gear halos
+        this._drawGear(ctx, cx, cy, 290, 24, t * 0.24, "rgba(248, 220, 147, 0.22)");
+        this._drawGear(ctx, cx, cy, 220, 16, -t * 0.36, "rgba(245, 152, 66, 0.28)");
+
+        // Pulsing crimson-to-gold shockwave rings
+        for (let r = 0; r < 3; r++) {
+          const prog = (t * 0.48 + r / 3) % 1;
+          ctx.strokeStyle = r % 2 === 0
+            ? `rgba(255, 224, 142, ${(1 - prog) * 0.58})`
+            : `rgba(255, 132, 76, ${(1 - prog) * 0.45})`;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 90 + prog * 410, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
       ctx.restore();
     }
 

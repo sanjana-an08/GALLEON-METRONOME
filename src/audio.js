@@ -63,7 +63,7 @@
       filter.frequency.value = 180;
 
       const gain = this.ctx.createGain();
-      gain.gain.value = 0.07;
+      gain.gain.value = 0.065;
 
       const osc1 = this.ctx.createOscillator();
       osc1.type = "sine";
@@ -81,6 +81,93 @@
       osc1.start(now);
       osc2.start(now);
       this.droneGain = gain;
+
+      // Gentle breathing underwater ocean-current wash (LFO-swept filtered noise)
+      if (this.noiseBuffer) {
+        const currentLen = Math.floor(this.ctx.sampleRate * 2.5);
+        const currentBuf = this.ctx.createBuffer(1, currentLen, this.ctx.sampleRate);
+        const data = currentBuf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < currentLen; i++) {
+          const white = Math.random() * 2 - 1;
+          last = (last + 0.03 * white) / 1.03; // soft brown/oceanic noise
+          data[i] = last * 3.2;
+        }
+        const wash = this.ctx.createBufferSource();
+        wash.buffer = currentBuf;
+        wash.loop = true;
+
+        const washFilter = this.ctx.createBiquadFilter();
+        washFilter.type = "bandpass";
+        washFilter.frequency.setValueAtTime(240, now);
+        washFilter.Q.value = 0.9;
+
+        const lfo = this.ctx.createOscillator();
+        lfo.type = "sine";
+        lfo.frequency.value = 0.14;
+        const lfoGain = this.ctx.createGain();
+        lfoGain.gain.value = 95;
+        lfo.connect(lfoGain);
+        lfoGain.connect(washFilter.frequency);
+
+        const washGain = this.ctx.createGain();
+        washGain.gain.value = 0.08;
+
+        wash.connect(washFilter);
+        washFilter.connect(washGain);
+        washGain.connect(this.master);
+        wash.start(now);
+        lfo.start(now);
+      }
+    }
+
+    // Soft distant underwater bubble pop for ambience
+    playBubblePop() {
+      if (!this.ctx || !this.master || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const startF = 240 + Math.random() * 280;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(startF, now);
+      osc.frequency.exponentialRampToValueAtTime(startF * 1.9, now + 0.06);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.038, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+
+    // Heavy hydraulic bulkhead gate thud
+    playBulkheadThud() {
+      if (!this.ctx || !this.master || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(98, now);
+      osc.frequency.exponentialRampToValueAtTime(34, now + 0.16);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    }
+
+    // Warning sonar ping for urgent dual-target countdowns
+    playCountdownPing(urgent = false) {
+      if (!this.ctx || !this.master || this.muted) return;
+      this.playBellTone(urgent ? 932.33 : 659.25, urgent ? 0.16 : 0.22, urgent ? 0.15 : 0.09);
+    }
+
+    // Soft telegraph warning chime before a dynamic tempo shift
+    playTempoWarnPing() {
+      if (!this.ctx || !this.master || this.muted) return;
+      this.playBellTone(523.25, 0.2, 0.09);
+      setTimeout(() => this.playBellTone(659.25, 0.24, 0.08), 110);
     }
 
     // Wooden-brass clockwork metronome tick/tock synced to level beat
@@ -334,12 +421,25 @@
       setTimeout(() => this.playBellTone(rising ? 587.33 : 392.0, 0.44, 0.14), 100);
     }
 
-    playLevelComplete() {
+    playLevelComplete(levelIndex = 0) {
       if (!this.ctx || !this.master || this.muted) return;
-      const fanfare = [392.0, 523.25, 659.25, 783.99, 1046.5];
-      fanfare.forEach((f, idx) => {
-        setTimeout(() => this.playBellTone(f, 0.8, 0.19), idx * 95);
-      });
+      if (levelIndex === 0) {
+        // Level 1: bright sunlit sea-bell rising major arpeggio
+        const fanfare = [392.0, 493.88, 587.33, 783.99, 987.77];
+        fanfare.forEach((f, idx) => {
+          setTimeout(() => this.playBellTone(f, 0.72, 0.17), idx * 85);
+        });
+      } else {
+        // Level 2: grand monumental brass cathedral chord & echoing chime
+        const baseChord = [196.0, 293.66, 392.0, 493.88, 587.33, 783.99];
+        baseChord.forEach((f, idx) => {
+          setTimeout(() => this.playBellTone(f, 1.35, 0.14), idx * 65);
+        });
+        setTimeout(() => {
+          this.playBellTone(1046.5, 1.1, 0.12);
+          this.playBellTone(1174.66, 1.25, 0.1);
+        }, 480);
+      }
     }
   }
 

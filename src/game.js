@@ -47,6 +47,10 @@
       this.nextTempoBpm = null;
       this.targetWindowTimer = 0;
       this.targetWindowActive = false;
+      this.victoryAnimTimer = 0;
+      this._ambientBubbleTimer = 2.0;
+      this._lastCountdownPingSec = -1;
+      this._tempoWarnPlayed = false;
       this.bestScore = this._loadBestScore();
       this.introBannerTimer = 0;
 
@@ -250,7 +254,11 @@
       this.tempoTimer -= dt;
       const nextIdx = (this.tempoIndex + 1) % sched.length;
       this.nextTempoBpm = sched[nextIdx].bpm;
+      const wasWarn = this.tempoWarning;
       this.tempoWarning = this.tempoTimer <= warnSecs && this.tempoTimer > 0;
+      if (this.tempoWarning && !wasWarn && this.state === GM.CONFIG.STATES.PLAYING) {
+        this.audio.playTempoWarnPing();
+      }
 
       // Update preview ghost notch ratios while telegraphing incoming tempo change
       for (const p of this.level.pendulums) {
@@ -430,6 +438,34 @@
 
       // Live animated metronome background on title/victory/level-complete
       if (this.state === GM.CONFIG.STATES.TITLE || this.state === GM.CONFIG.STATES.VICTORY || this.state === GM.CONFIG.STATES.LEVEL_COMPLETE) {
+        if (this.state === GM.CONFIG.STATES.VICTORY || this.state === GM.CONFIG.STATES.LEVEL_COMPLETE) {
+          this.victoryAnimTimer += dt;
+          // Emit ongoing celebratory particles unique to each level!
+          if (Math.random() < Math.min(1, dt * 8)) {
+            const gx = this.level.goal.x;
+            const gy = this.level.goal.y - 54;
+            if (this.currentLevelIndex === 0) {
+              // Level 1: golden sunlit bubbles ascending to ocean surface
+              this.particles.spawnBurst(gx + (Math.random() - 0.5) * 90, gy, 1, {
+                color: Math.random() < 0.5 ? "#63e6d3" : "#ffe29c",
+                minSpeed: 30,
+                maxSpeed: 95,
+                upwardBias: 150,
+                isBubble: Math.random() < 0.65,
+                life: 1.1,
+              });
+            } else {
+              // Level 2: golden-crimson clockwork spark shower
+              this.particles.spawnBurst(gx + (Math.random() - 0.5) * 140, gy - 40, 2, {
+                color: Math.random() < 0.5 ? "#ffe29c" : "#ff9b54",
+                minSpeed: 60,
+                maxSpeed: 210,
+                upwardBias: 80,
+                life: 0.95,
+              });
+            }
+          }
+        }
         this.metronome.update(dt);
         this._updateBeatMechanisms(dt);
         this.particles.update(dt, this.level.worldHeight);
@@ -484,6 +520,11 @@
       }
       this._updateDynamicTempo(dt);
       this.metronome.update(dt);
+      this._ambientBubbleTimer -= dt;
+      if (this._ambientBubbleTimer <= 0) {
+        this._ambientBubbleTimer = 2.8 + Math.random() * 3.2;
+        this.audio.playBubblePop();
+      }
       this._updateBeatMechanisms(dt);
       this._updatePlayer(dt);
       this._checkCollectiblesAndGoal(dt);
@@ -694,8 +735,12 @@
       // Sliding hydraulic bulkheads (beat-driven + reversal-linked gates, faster on Level 2!)
       const speedMult = this.level.mechSpeedMult || 1.0;
       for (const b of this.level.bulkheads) {
+        const wasClosed = b.isClosed;
         if (!b.reversalGate) {
           b.isClosed = b.closedBeats.includes(beatInMeasure);
+        }
+        if (b.isClosed && !wasClosed && this.state === GM.CONFIG.STATES.PLAYING && Math.abs(b.x - this.player.getCenterX()) < 620) {
+          this.audio.playBulkheadThud();
         }
         const targetY = b.isClosed ? b.closedY : b.openY;
         const speed = (b.isClosed ? 680 : 520) * speedMult;
@@ -1387,6 +1432,12 @@
               );
             } else {
               this.targetWindowTimer -= dt > 0 ? dt : 0;
+              // Audible countdown sonar pings on final 6 seconds
+              const secNow = Math.ceil(this.targetWindowTimer);
+              if (secNow <= 6 && secNow > 0 && secNow !== this._lastCountdownPingSec) {
+                this._lastCountdownPingSec = secNow;
+                this.audio.playCountdownPing(secNow <= 3);
+              }
               if (this.targetWindowTimer <= 0) {
                 // Window expired — reset both plates & cost 1 attempt!
                 this.targetWindowActive = false;
@@ -1587,8 +1638,31 @@
       const lifeBonus = this.lives * 300;
       this._addScore(lifeBonus);
       this._saveBestScore(this.score);
-      this.audio.playLevelComplete();
-      this.particles.spawnRing(this.level.goal.x, this.level.goal.y - 54, "#f8dc93", 130);
+      this.victoryAnimTimer = 0.01;
+      this.audio.playLevelComplete(this.currentLevelIndex);
+      this.particles.spawnRing(this.level.goal.x, this.level.goal.y - 54, "#f8dc93", 145);
+
+      if (this.currentLevelIndex === 0) {
+        // Level 1 triumph: sunlit seafoam & gold rising bubble celebration
+        this.particles.spawnBurst(this.level.goal.x, this.level.goal.y - 54, 28, {
+          color: "#63e6d3",
+          minSpeed: 50,
+          maxSpeed: 210,
+          upwardBias: 170,
+          isBubble: true,
+          life: 1.2,
+        });
+      } else {
+        // Level 2 triumph: monumental golden-amber Chronometer burst
+        this.particles.spawnRing(this.level.goal.x, this.level.goal.y - 62, "#ff9b54", 210);
+        this.particles.spawnBurst(this.level.goal.x, this.level.goal.y - 62, 42, {
+          color: "#ffe29c",
+          minSpeed: 90,
+          maxSpeed: 310,
+          upwardBias: 100,
+          life: 1.35,
+        });
+      }
 
       if (this.currentLevelIndex + 1 < GM.LEVEL_COUNT) {
         this.state = GM.CONFIG.STATES.LEVEL_COMPLETE;
