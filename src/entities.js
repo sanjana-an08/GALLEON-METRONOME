@@ -28,6 +28,7 @@
       this.dashDir = 1;
       this.dashIsPerfect = false;
       this.invulnTimer = 0;
+      this.bumperCooldown = 0;
       this.walkCycle = 0;
       this.squashX = 1;
       this.squashY = 1;

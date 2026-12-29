@@ -306,6 +306,12 @@
       setTimeout(() => this.playBellTone(1046.5, 0.42, 0.12), 55);
     }
 
+    // Soft resonant brass bump when brushing against a synced counterweight
+    playBumperClink() {
+      if (!this.ctx || !this.master || this.muted) return;
+      this.playBellTone(520, 0.16, 0.11);
+    }
+
     playLevelComplete() {
       if (!this.ctx || !this.master || this.muted) return;
       const fanfare = [392.0, 523.25, 659.25, 783.99, 1046.5];

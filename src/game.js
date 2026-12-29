@@ -594,6 +594,7 @@
       const p = this.player;
 
       if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+      if (p.bumperCooldown > 0) p.bumperCooldown = Math.max(0, p.bumperCooldown - dt);
       if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
       if (p.jumpBufferTimer > 0) p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
 
@@ -636,6 +637,7 @@
         const timing = this.metronome.evaluateTiming();
         p.vy = P.JUMP_VELOCITY;
         p.onGround = false;
+        p.ridingPlatform = null;
         p.coyoteTimer = 0;
         p.jumpBufferTimer = 0;
         p.triggerJumpSquash();
@@ -660,23 +662,35 @@
         });
       }
 
-      // Move X & resolve solid bulkhead / wall collisions
+      // Carry player smoothly with moving rigging platform BEFORE own velocity
+      const prevBottomBeforeCarry = p.y + p.h;
       if (p.ridingPlatform) {
         p.x += p.ridingPlatform.dx;
         p.y += p.ridingPlatform.dy;
         p.ridingPlatform = null;
       }
-      p.x += p.vx * dt;
-      p.x = GM.utils.clamp(p.x, 0, this.level.worldWidth - p.w);
-      this._resolveHorizontalCollisions();
 
-      // Move Y & resolve deck/phasing platform collisions
+      // Move X & resolve solid wall / bulkhead / world horizontal boundaries
+      p.x += p.vx * dt;
+      const hWall = GM.utils.clampRectToWorld(p, this.level.worldWidth, this.level.worldHeight, 8);
+      if (hWall === "left" || hWall === "right") p.vx = 0;
+      this._resolveHorizontalCollisions(prevBottomBeforeCarry);
+
+      // Move Y & resolve deck, beam, phasing, moving platform, & bulkhead collisions
       const prevBottom = p.y + p.h;
+      const prevTop = p.y;
       const wasOnGround = p.onGround;
       const impactVy = p.vy;
       p.y += p.vy * dt;
+      if (p.y < 8) {
+        p.y = 8;
+        if (p.vy < 0) p.vy = 0;
+      }
       p.onGround = false;
-      this._resolveVerticalCollisions(prevBottom);
+      this._resolveVerticalCollisions(prevBottom, prevTop);
+
+      // Re-clamp horizontal bounds in case a closing bulkhead pushed the player
+      GM.utils.clampRectToWorld(p, this.level.worldWidth, this.level.worldHeight, 8);
 
       if (!wasOnGround && p.onGround && impactVy > 190) {
         p.triggerLandSquash(impactVy);
@@ -692,27 +706,45 @@
       p.updateVisuals(dt);
     }
 
-    _resolveHorizontalCollisions() {
+    _resolveHorizontalCollisions(prevBottom) {
       const p = this.player;
       const solidRects = this._getSolidColliders();
       for (const r of solidRects) {
-        if (GM.utils.aabbOverlap(p, r)) {
-          if (p.vx > 0) {
-            p.x = r.x - p.w;
-            p.vx = 0;
-          } else if (p.vx < 0) {
-            p.x = r.x + r.w;
-            p.vx = 0;
-          } else {
-            // Pushed sideways by closing bulkhead
-            const pushLeft = p.getCenterX() < r.x + r.w * 0.5;
-            p.x = pushLeft ? r.x - p.w : r.x + r.w;
+        if (!GM.utils.aabbOverlap(p, r)) continue;
+
+        // Smooth ledge step-up forgiveness when grazing top edge (<= 8px) of a solid deck
+        if (
+          r.isDeck &&
+          p.vy >= -40 &&
+          typeof prevBottom === "number" &&
+          prevBottom <= r.y + 8
+        ) {
+          p.y = r.y - p.h;
+          p.vy = 0;
+          p.onGround = true;
+          continue;
+        }
+
+        const pushLeft = p.getCenterX() < r.x + r.w * 0.5;
+        if (p.vx > 0 && p.x < r.x) {
+          p.x = r.x - p.w;
+          p.vx = 0;
+        } else if (p.vx < 0 && p.x + p.w > r.x + r.w) {
+          p.x = r.x + r.w;
+          p.vx = 0;
+        } else {
+          // Closing bulkhead or corner push — cleanly eject to nearest clear side
+          p.x = pushLeft ? r.x - p.w : r.x + r.w;
+          p.vx = 0;
+          if (r.isBulkhead && r.isClosed && !p.isInvulnerable()) {
+            const nx = pushLeft ? -1 : 1;
+            this._damagePlayer(false, "CRUSHED!", { vx: nx * 240, vy: -220 });
           }
         }
       }
     }
 
-    _resolveVerticalCollisions(prevBottom) {
+    _resolveVerticalCollisions(prevBottom, prevTop) {
       const p = this.player;
       const oddActive = this.metronome.isOddBeat();
 
@@ -757,20 +789,30 @@
             p.y = plat.y - p.h;
             p.vy = 0;
             p.onGround = true;
-          } else if (p.vy < 0 && plat.kind === "solid") {
+          } else if (p.vy < 0 && plat.kind === "solid" && prevTop >= plat.y + plat.h - 18) {
             p.y = plat.y + plat.h;
             p.vy = 0;
           }
         }
       }
 
-      // Solid bulkheads vertical edge
+      // Solid hydraulic bulkheads: top stand, bottom head-bump & downward slam ejection
       for (const b of this.level.bulkheads) {
-        if (GM.utils.aabbOverlap(p, b)) {
-          if (p.vy >= 0 && prevBottom <= b.y + 14) {
-            p.y = b.y - p.h;
-            p.vy = 0;
-            p.onGround = true;
+        if (!GM.utils.aabbOverlap(p, b)) continue;
+        if (p.vy >= 0 && prevBottom <= b.y + 14) {
+          p.y = b.y - p.h;
+          p.vy = 0;
+          p.onGround = true;
+        } else if (p.vy < 0 && prevTop >= b.y + b.h - 18) {
+          p.y = b.y + b.h;
+          p.vy = 0;
+        } else {
+          // Slammed downward while player is inside — eject sideways safely
+          const pushLeft = p.getCenterX() < b.x + b.w * 0.5;
+          p.x = pushLeft ? b.x - p.w : b.x + b.w;
+          p.vx = 0;
+          if (b.isClosed && !p.isInvulnerable()) {
+            this._damagePlayer(false, "CRUSHED!", { vx: (pushLeft ? -1 : 1) * 240, vy: -220 });
           }
         }
       }
@@ -780,11 +822,11 @@
       const list = [];
       for (const plat of this.level.platforms) {
         if (plat.kind === "solid") {
-          list.push(plat);
+          list.push({ x: plat.x, y: plat.y, w: plat.w, h: plat.h, isDeck: true, isBulkhead: false });
         }
       }
       for (const b of this.level.bulkheads) {
-        list.push(b);
+        list.push({ x: b.x, y: b.y, w: b.w, h: b.h, isDeck: false, isBulkhead: true, isClosed: b.isClosed });
       }
       return list;
     }
@@ -870,29 +912,67 @@
         return;
       }
 
-      if (p.isInvulnerable()) return;
+      // Pendulum counterweight collisions using exact circle-vs-rect MTV separation
+      for (const pend of this.level.pendulums) {
+        const hitRadius = pend.isSynced ? pend.radius : pend.radius - 2;
+        const mtv = GM.utils.circleRectMTV(pend.bobX, pend.bobY, hitRadius, p.x, p.y, p.w, p.h);
+        if (!mtv) continue;
 
-      // Active steam jets
-      for (const v of this.level.steamVents) {
-        if (!v.isActive) continue;
-        const jet = { x: v.x + 2, y: v.y - v.height, w: v.w - 4, h: v.height };
-        if (GM.utils.aabbOverlap(p, jet)) {
-          this._damagePlayer(false, "SCALDED!");
+        // Always separate player cleanly outside the weight boundary so zero overlap occurs
+        p.x += mtv.nx * (mtv.penetration + 0.5);
+        p.y += mtv.ny * (mtv.penetration + 0.5);
+        // Prevent downward bob push from embedding feet into a deck floor
+        for (const plat of this.level.platforms) {
+          if (plat.kind === "solid" && GM.utils.aabbOverlap(p, plat)) {
+            p.y = plat.y - p.h;
+            p.onGround = true;
+          }
+        }
+        GM.utils.clampRectToWorld(p, this.level.worldWidth, this.level.worldHeight, 8);
+        p.ridingPlatform = null;
+
+        if (pend.isSynced) {
+          // Synced brass weight acts as a safe, springy bumper (no damage!)
+          p.vx = mtv.nx * 240;
+          p.vy = Math.min(p.vy, mtv.ny * 190 - 90);
+          if (p.bumperCooldown <= 0) {
+            p.bumperCooldown = 0.22;
+            this.audio.playBumperClink();
+            this.particles.spawnBurst(
+              pend.bobX + mtv.nx * pend.radius,
+              pend.bobY + mtv.ny * pend.radius,
+              6,
+              { color: "#63e6d3", minSpeed: 40, maxSpeed: 120, life: 0.3 }
+            );
+          }
+          continue;
+        }
+
+        if (!p.isInvulnerable()) {
+          const knockVx = mtv.nx * 290;
+          const knockVy = Math.min(-260, mtv.ny * 260);
+          this._damagePlayer(false, "STRUCK!", { vx: knockVx, vy: knockVy });
           return;
         }
       }
 
-      // Swinging pendulum bobs
-      for (const pend of this.level.pendulums) {
-        if (GM.utils.circleRectOverlap(pend.bobX, pend.bobY, pend.radius - 2, p.x, p.y, p.w, p.h)) {
-          this._damagePlayer(false, "STRUCK!");
+      if (p.isInvulnerable()) return;
+
+      // Active steam jets (slightly forgiving inner hitbox)
+      for (const v of this.level.steamVents) {
+        if (!v.isActive) continue;
+        const jet = { x: v.x + 5, y: v.y - v.height + 6, w: Math.max(8, v.w - 10), h: v.height - 6 };
+        if (GM.utils.aabbOverlap(p, jet)) {
+          const side = p.getCenterX() < v.x + v.w * 0.5 ? -1 : 1;
+          this._damagePlayer(false, "SCALDED!", { vx: side * 200, vy: -390 });
           return;
         }
       }
     }
 
-    _damagePlayer(respawnAtCheckpoint, message) {
+    _damagePlayer(respawnAtCheckpoint, message, knockback = null) {
       const p = this.player;
+      p.ridingPlatform = null;
       this.lives = Math.max(0, this.lives - 1);
       this.combo = 1;
       this.audio.playHurt();
@@ -917,8 +997,8 @@
       } else {
         p.invulnTimer = GM.CONFIG.PLAYER.INVULN_TIME;
         p.hurtFlash = 1;
-        p.vy = -340;
-        p.vx = -p.facing * 210;
+        p.vy = knockback ? knockback.vy : -340;
+        p.vx = knockback ? knockback.vx : -p.facing * 210;
       }
     }
 

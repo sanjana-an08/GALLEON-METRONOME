@@ -43,6 +43,59 @@
       return dx * dx + dy * dy <= cr * cr;
     },
 
+    /**
+     * Exact Circle-vs-AABB Minimum Translation Vector (pushes rect away from circle).
+     * Returns null when separated; otherwise { nx, ny, penetration } pointing circle -> rect.
+     */
+    circleRectMTV(cx, cy, cr, rx, ry, rw, rh) {
+      const closestX = GM.utils.clamp(cx, rx, rx + rw);
+      const closestY = GM.utils.clamp(cy, ry, ry + rh);
+      let dx = closestX - cx;
+      let dy = closestY - cy;
+      let distSq = dx * dx + dy * dy;
+
+      if (distSq > cr * cr) return null;
+
+      // Circle center is strictly inside the rectangle — push toward nearest face
+      if (distSq < 1e-6) {
+        const leftPen = cx - rx;
+        const rightPen = rx + rw - cx;
+        const topPen = cy - ry;
+        const botPen = ry + rh - cy;
+        const minPen = Math.min(leftPen, rightPen, topPen, botPen);
+        if (minPen === leftPen) return { nx: -1, ny: 0, penetration: cr + leftPen };
+        if (minPen === rightPen) return { nx: 1, ny: 0, penetration: cr + rightPen };
+        if (minPen === topPen) return { nx: 0, ny: -1, penetration: cr + topPen };
+        return { nx: 0, ny: 1, penetration: cr + botPen };
+      }
+
+      const dist = Math.sqrt(distSq);
+      return {
+        nx: dx / dist,
+        ny: dy / dist,
+        penetration: cr - dist,
+      };
+    },
+
+    /**
+     * Check if a point lies within horizontal/vertical world boundary limits.
+     */
+    clampRectToWorld(rect, worldW, worldH, topMargin = 8) {
+      let hitWall = null;
+      if (rect.x < 0) {
+        rect.x = 0;
+        hitWall = "left";
+      } else if (rect.x + rect.w > worldW) {
+        rect.x = worldW - rect.w;
+        hitWall = "right";
+      }
+      if (rect.y < topMargin) {
+        rect.y = topMargin;
+        hitWall = hitWall || "top";
+      }
+      return hitWall;
+    },
+
     // Deterministic seeded PRNG (Mulberry32) for procedural wood/decor
     createRng(seed) {
       let s = seed >>> 0;
