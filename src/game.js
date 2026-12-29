@@ -7,8 +7,10 @@
     constructor(canvas, ui) {
       this.canvas = canvas;
       this.ui = ui;
-      this.input = new GM.InputManager();
+      this.input = new GM.InputManager(canvas);
       this.audio = new GM.AudioEngine();
+      this.draggingPendulum = null;
+      this.focusedPendulumId = null;
       this.metronome = new GM.Metronome(84);
       this.particles = new GM.ParticleSystem();
       this.renderer = new GM.Renderer(canvas);
@@ -104,6 +106,8 @@
       this.level = GM.createLevel(this.currentLevelIndex);
       this.activeSpawn = { x: this.level.spawn.x, y: this.level.spawn.y };
       this.player.reset(this.activeSpawn.x, this.activeSpawn.y);
+      this.draggingPendulum = null;
+      this.focusedPendulumId = null;
       this.lives = GM.CONFIG.PLAYER.MAX_LIVES;
       this.deckScore = 0;
       this.deckPerfectSyncs = 0;
@@ -211,11 +215,20 @@
         this.player.jumpBufferTimer = GM.CONFIG.PLAYER.JUMP_BUFFER;
       }
       if (this.input.wasDashPressed() && this.player.dashCooldown <= 0 && !this.player.isDashing()) {
-        this._triggerDash();
+        // Right-click aims Beat Dash toward cursor horizontal side
+        let dirOverride = null;
+        if (this.input.rightJustPressed && this.input.pointerInside) {
+          const worldPX = this.input.pointerX + this.camera.x;
+          dirOverride = worldPX >= this.player.getCenterX() ? 1 : -1;
+        }
+        this._triggerDash(dirOverride);
       }
       if (this.input.wasJumpReleased() && this.player.vy < -180 && !this.player.isDashing()) {
         this.player.vy *= GM.CONFIG.PLAYER.JUMP_CUT;
       }
+
+      // Responsive Mouse & Keyboard control for sliding pendulum weights along rigging tracks
+      this._updatePendulumControls(dt);
 
       // Fixed-timestep simulation for consistent jumps at any refresh rate
       this._accumulator += dt;
@@ -270,11 +283,53 @@
         v.isWarning = !v.isActive && v.warnBeats.includes(beatInMeasure);
       }
 
-      // Swinging pendulums synced to the ship's exact beat phase
+      // Swinging pendulums synced to the ship's exact beat phase with smooth sliding weights
+      const PC = GM.CONFIG.PENDULUM;
+      const damp = dt > 0 ? 1 - Math.exp(-PC.SPRING_SPEED * dt) : 1;
       for (const p of this.level.pendulums) {
         const angle = this.metronome.getPendulumAngle(p.maxAngle, p.phaseOffset);
-        p.bobX = p.pivotX + Math.sin(angle) * p.length;
-        p.bobY = p.pivotY + Math.cos(angle) * p.length;
+        p.angle = angle;
+
+        // Smooth damped spring interpolation toward targetRatio
+        p.weightRatio = GM.utils.lerp(p.weightRatio, p.targetRatio, damp);
+        if (Math.abs(p.weightRatio - p.targetRatio) < 0.001) {
+          p.weightRatio = p.targetRatio;
+        }
+
+        const effectiveLength = p.length * p.weightRatio;
+        p.bobX = p.pivotX + Math.sin(angle) * effectiveLength;
+        p.bobY = p.pivotY + Math.cos(angle) * effectiveLength;
+
+        // Mechanical brass ratchet notch clicks & sparks while moving
+        const notch = Math.round(p.weightRatio * 10);
+        if (notch !== p.lastRatchetNotch) {
+          p.lastRatchetNotch = notch;
+          if (this.state === GM.CONFIG.STATES.PLAYING) {
+            this.audio.playRatchet(p.weightRatio);
+            this.particles.spawnBurst(p.bobX, p.bobY, 4, {
+              color: "#f8dc93",
+              minSpeed: 28,
+              maxSpeed: 90,
+              life: 0.3,
+              minSize: 1.5,
+              maxSize: 3,
+            });
+          }
+        }
+
+        // First-time bonus when raising a rigging weight safely into the cleared zone
+        if (
+          this.state === GM.CONFIG.STATES.PLAYING &&
+          !p.tunedAwarded &&
+          p.weightRatio <= PC.CLEARANCE_RATIO
+        ) {
+          p.tunedAwarded = true;
+          const bonus = 150;
+          this._addScore(bonus);
+          this.audio.playTunedChime();
+          this.particles.spawnRing(p.bobX, p.bobY, "#63e6d3", 68);
+          this.particles.spawnCallout(p.bobX, p.bobY - 26, `RIGGING CLEARED +${bonus}`, "#63e6d3", 1.05);
+        }
       }
 
       // Sliding hydraulic bulkheads
@@ -286,12 +341,155 @@
       }
     }
 
-    _triggerDash() {
+    _projectRatioOntoRod(p, worldX, worldY) {
+      const PC = GM.CONFIG.PENDULUM;
+      const ux = Math.sin(p.angle);
+      const uy = Math.cos(p.angle);
+      const along = (worldX - p.pivotX) * ux + (worldY - p.pivotY) * uy;
+      return GM.utils.clamp(along / p.length, PC.MIN_RATIO, PC.MAX_RATIO);
+    }
+
+    _distToPendulumTrack(p, worldX, worldY) {
+      const ux = Math.sin(p.angle);
+      const uy = Math.cos(p.angle);
+      const endX = p.pivotX + ux * p.length;
+      const endY = p.pivotY + uy * p.length;
+      const dx = endX - p.pivotX;
+      const dy = endY - p.pivotY;
+      const lenSq = dx * dx + dy * dy;
+      const t = lenSq > 0 ? GM.utils.clamp(((worldX - p.pivotX) * dx + (worldY - p.pivotY) * dy) / lenSq, 0.35, 1.03) : 1;
+      const cx = p.pivotX + dx * t;
+      const cy = p.pivotY + dy * t;
+      return Math.hypot(worldX - cx, worldY - cy);
+    }
+
+    _findPendulumUnderPointer(worldX, worldY) {
+      const PC = GM.CONFIG.PENDULUM;
+      let best = null;
+      let bestScore = Infinity;
+      for (const p of this.level.pendulums) {
+        const bobDist = Math.hypot(worldX - p.bobX, worldY - p.bobY);
+        const rodDist = this._distToPendulumTrack(p, worldX, worldY);
+        if (bobDist <= PC.GRAB_RADIUS || rodDist <= PC.ROD_GRAB_DIST) {
+          const score = Math.min(bobDist, rodDist * 1.4);
+          if (score < bestScore) {
+            bestScore = score;
+            best = p;
+          }
+        }
+      }
+      return best;
+    }
+
+    _updatePendulumControls(dt) {
+      const PC = GM.CONFIG.PENDULUM;
+      const worldX = this.input.pointerX + this.camera.x;
+      const worldY = this.input.pointerY + this.camera.y;
+
+      // Clear hover/focus flags each frame
+      for (const p of this.level.pendulums) {
+        p.isHovered = false;
+        p.isDragging = false;
+        p.isFocused = false;
+      }
+
+      // Check HUD top-right mute badge click (1044..1262, 16..82)
+      const overHudMute =
+        this.input.pointerInside &&
+        this.input.pointerX >= GM.CONFIG.LOGICAL_WIDTH - 236 &&
+        this.input.pointerX <= GM.CONFIG.LOGICAL_WIDTH - 18 &&
+        this.input.pointerY >= 16 &&
+        this.input.pointerY <= 82;
+
+      if (overHudMute && this.input.pointerJustPressed) {
+        this.toggleMute();
+        this.input.setCursor("pointer");
+        return;
+      }
+
+      // Hover hit test
+      const hovered = this.input.pointerInside ? this._findPendulumUnderPointer(worldX, worldY) : null;
+      if (hovered) hovered.isHovered = true;
+
+      // Pointer drag start / move / release
+      if (this.input.pointerJustPressed && hovered) {
+        this.draggingPendulum = hovered;
+        this.focusedPendulumId = hovered.id;
+        this.audio.unlock();
+      }
+      if (this.input.pointerJustReleased || !this.input.pointerDown) {
+        this.draggingPendulum = null;
+      }
+
+      if (this.draggingPendulum) {
+        const dp = this.draggingPendulum;
+        dp.isDragging = true;
+        dp.targetRatio = this._projectRatioOntoRod(dp, worldX, worldY);
+        this.input.setCursor("grabbing");
+      } else if (hovered) {
+        this.input.setCursor("grab");
+      } else if (overHudMute) {
+        this.input.setCursor("pointer");
+      } else {
+        this.input.setCursor("default");
+      }
+
+      // Collect nearby pendulums for smooth Keyboard Q/E & Tab selection
+      const px = this.player.getCenterX();
+      const nearby = this.level.pendulums
+        .filter((p) => Math.abs(p.pivotX - px) <= PC.FOCUS_MAX_DIST)
+        .sort((a, b) => Math.abs(a.pivotX - px) - Math.abs(b.pivotX - px));
+
+      if (this.input.wasCyclePendulumPressed() && nearby.length > 0) {
+        const curIdx = nearby.findIndex((p) => p.id === this.focusedPendulumId);
+        const nextIdx = (curIdx + 1) % nearby.length;
+        this.focusedPendulumId = nearby[nextIdx].id;
+        this.audio.playRatchet(nearby[nextIdx].weightRatio);
+      }
+
+      let activeTarget = null;
+      if (this.draggingPendulum) {
+        activeTarget = this.draggingPendulum;
+      } else if (hovered) {
+        activeTarget = hovered;
+      } else if (this.focusedPendulumId) {
+        activeTarget = nearby.find((p) => p.id === this.focusedPendulumId) || null;
+      }
+      if (!activeTarget && nearby.length > 0) {
+        activeTarget = nearby[0];
+        this.focusedPendulumId = activeTarget.id;
+      }
+
+      if (activeTarget) {
+        activeTarget.isFocused = true;
+
+        // Keyboard Q (up / shorter) & E (down / longer)
+        const slideAxis = this.input.getSlideAxis();
+        if (slideAxis !== 0 && !activeTarget.isDragging) {
+          activeTarget.targetRatio = GM.utils.clamp(
+            activeTarget.targetRatio + slideAxis * PC.KEY_SLIDE_SPEED * dt,
+            PC.MIN_RATIO,
+            PC.MAX_RATIO
+          );
+        }
+
+        // Mouse wheel smooth notch nudge
+        if (this.input.wheelDelta !== 0) {
+          activeTarget.targetRatio = GM.utils.clamp(
+            activeTarget.targetRatio + this.input.wheelDelta * PC.WHEEL_STEP,
+            PC.MIN_RATIO,
+            PC.MAX_RATIO
+          );
+        }
+      }
+    }
+
+    _triggerDash(dirOverride = null) {
       const P = GM.CONFIG.PLAYER;
       const p = this.player;
       const timing = this.metronome.evaluateTiming();
       const moveAxis = this.input.getMoveAxis();
-      p.dashDir = moveAxis !== 0 ? moveAxis : p.facing;
+      p.dashDir = dirOverride !== null ? dirOverride : moveAxis !== 0 ? moveAxis : p.facing;
       p.facing = p.dashDir;
       p.dashCooldown = P.DASH_COOLDOWN;
 

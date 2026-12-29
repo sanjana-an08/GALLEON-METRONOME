@@ -1166,52 +1166,168 @@
     }
 
     // =========================================================================
-    // SWINGING PENDULUM HAZARDS
+    // SWINGING PENDULUM HAZARDS WITH SLIDABLE BRASS RIGGING WEIGHTS
     // =========================================================================
     _drawPendulums(ctx, level) {
+      const PC = GM.CONFIG.PENDULUM;
       for (const p of level.pendulums) {
+        const effLen = p.length * (p.weightRatio ?? 1);
+        const angle = p.angle ?? Math.atan2(p.bobX - p.pivotX, p.bobY - p.pivotY);
+        const isSafe = (p.weightRatio ?? 1) <= PC.CLEARANCE_RATIO;
+        const active = p.isDragging || p.isHovered || p.isFocused;
+
         ctx.save();
-        // Faint dashed swing arc guide so players read exact hazard path
-        ctx.strokeStyle = "rgba(242, 106, 91, 0.24)";
-        ctx.lineWidth = 2;
+
+        // Full-reach ghost danger arc when lowered / active live sweep arc at current weight position
+        ctx.strokeStyle = isSafe ? "rgba(99, 230, 211, 0.3)" : "rgba(242, 106, 91, 0.3)";
+        ctx.lineWidth = active ? 2.5 : 2;
         ctx.setLineDash([6, 6]);
         ctx.beginPath();
         ctx.arc(
           p.pivotX,
           p.pivotY,
-          p.length,
+          effLen,
           Math.PI * 0.5 - p.maxAngle,
           Math.PI * 0.5 + p.maxAngle
         );
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Chain line from pivot to bob
-        ctx.strokeStyle = "#8a7a62";
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(p.pivotX, p.pivotY);
-        ctx.lineTo(p.bobX, p.bobY);
-        ctx.stroke();
+        // Full-length calibrated brass rigging track (rotates with pendulum arm)
+        ctx.save();
+        ctx.translate(p.pivotX, p.pivotY);
+        ctx.rotate(-angle);
 
-        // Ceiling pivot bolt
-        ctx.fillStyle = "#c99a45";
-        ctx.beginPath();
-        ctx.arc(p.pivotX, p.pivotY, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#2b1c0a";
+        // Twin tension rigging guide rails flanking the track
+        ctx.strokeStyle = active ? "rgba(248, 220, 147, 0.65)" : "rgba(138, 122, 98, 0.55)";
         ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-7, 14);
+        ctx.lineTo(-7, p.length);
+        ctx.moveTo(7, 14);
+        ctx.lineTo(7, p.length);
         ctx.stroke();
 
-        // Spiked brass anchor weight
-        ctx.translate(p.bobX, p.bobY);
-        ctx.fillStyle = "rgba(242, 106, 91, 0.24)";
+        // Slotted central iron rod
+        ctx.strokeStyle = "#4d4336";
+        ctx.lineWidth = 7;
         ctx.beginPath();
-        ctx.arc(0, 0, p.radius + 9, 0, Math.PI * 2);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, p.length + 6);
+        ctx.stroke();
+
+        // Inner glowing track groove from MIN_RATIO to MAX_RATIO
+        const minY = p.length * PC.MIN_RATIO;
+        const maxY = p.length * PC.MAX_RATIO;
+        ctx.strokeStyle = active ? "#63e6d3" : "rgba(224, 180, 92, 0.48)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, minY);
+        ctx.lineTo(0, maxY);
+        ctx.stroke();
+
+        // Calibrated brass notch marks every 10% along the rigging track
+        for (let r = 0.45; r <= 1.001; r += 0.11) {
+          const ny = p.length * Math.min(r, 1);
+          ctx.strokeStyle = r <= PC.CLEARANCE_RATIO ? "rgba(99, 230, 211, 0.65)" : "rgba(248, 200, 112, 0.6)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-11, ny);
+          ctx.lineTo(11, ny);
+          ctx.stroke();
+        }
+
+        // Pulley end-cap at bottom tip of track
+        ctx.fillStyle = "#5c4223";
+        ctx.strokeStyle = "#c99a45";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, p.length + 4, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Up/Down slide chevron affordances around the weight when hovered/dragging/focused
+        if (active) {
+          const bobLocalY = p.length * p.weightRatio;
+          ctx.strokeStyle = p.isDragging ? "#fff5be" : "#63e6d3";
+          ctx.lineWidth = 2.5;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          // Up chevron
+          if (p.weightRatio > PC.MIN_RATIO + 0.02) {
+            ctx.beginPath();
+            ctx.moveTo(-7, bobLocalY - p.radius - 13);
+            ctx.lineTo(0, bobLocalY - p.radius - 21);
+            ctx.lineTo(7, bobLocalY - p.radius - 13);
+            ctx.stroke();
+          }
+          // Down chevron
+          if (p.weightRatio < PC.MAX_RATIO - 0.02) {
+            ctx.beginPath();
+            ctx.moveTo(-7, bobLocalY + p.radius + 13);
+            ctx.lineTo(0, bobLocalY + p.radius + 21);
+            ctx.lineTo(7, bobLocalY + p.radius + 13);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+
+        // Ceiling winch housing & pivot bolt
+        ctx.fillStyle = "#3a2b1b";
+        ctx.strokeStyle = "#c99a45";
+        ctx.lineWidth = 2;
+        this._roundRect(ctx, p.pivotX - 24, p.pivotY - 14, 48, 22, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = active ? "#63e6d3" : "#e0b45c";
+        ctx.beginPath();
+        ctx.arc(p.pivotX, p.pivotY, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#241608";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Compact rigging readout badge above pivot when hovered, dragged, focused, or tuned
+        if (active || isSafe) {
+          const pct = Math.round((p.weightRatio ?? 1) * 100);
+          const label = p.isDragging
+            ? `SLIDING ${pct}%`
+            : isSafe
+              ? `${pct}% CLEARED`
+              : `${pct}% · DRAG / Q·E`;
+          ctx.font = "700 10px 'Trebuchet MS', sans-serif";
+          const tw = ctx.measureText(label).width + 16;
+          ctx.fillStyle = "rgba(5, 18, 28, 0.88)";
+          ctx.strokeStyle = isSafe ? "#63e6d3" : "#f8dc93";
+          ctx.lineWidth = 1.2;
+          this._roundRect(ctx, p.pivotX - tw * 0.5, p.pivotY - 38, tw, 18, 5);
+          ctx.fill();
+          ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.fillStyle = isSafe ? "#63e6d3" : "#f8dc93";
+          ctx.fillText(label, p.pivotX, p.pivotY - 26);
+        }
+
+        // Sliding spiked brass anchor counterweight
+        ctx.translate(p.bobX, p.bobY);
+
+        // Interaction halo ring
+        if (active) {
+          ctx.strokeStyle = p.isDragging ? "#fff5be" : isSafe ? "#63e6d3" : "#f8dc93";
+          ctx.lineWidth = p.isDragging ? 3 : 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius + 11, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Ambient danger/safe aura
+        ctx.fillStyle = isSafe ? "rgba(99, 230, 211, 0.22)" : "rgba(242, 106, 91, 0.24)";
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius + 8, 0, Math.PI * 2);
         ctx.fill();
 
         // Outer spikes
-        ctx.fillStyle = "#ef6a5b";
+        ctx.fillStyle = isSafe ? "#5fe6d3" : "#ef6a5b";
         for (let i = 0; i < 8; i++) {
           const a = (i * Math.PI) / 4;
           ctx.beginPath();
@@ -1222,9 +1338,10 @@
           ctx.fill();
         }
 
+        // Brass counterweight body
         const bobGrad = ctx.createRadialGradient(-6, -6, 3, 0, 0, p.radius);
-        bobGrad.addColorStop(0, "#ffe09a");
-        bobGrad.addColorStop(0.6, "#b07428");
+        bobGrad.addColorStop(0, "#ffe4a3");
+        bobGrad.addColorStop(0.6, p.isDragging ? "#d9a23f" : "#b07428");
         bobGrad.addColorStop(1, "#3b230b");
         ctx.fillStyle = bobGrad;
         ctx.beginPath();
@@ -1233,6 +1350,14 @@
         ctx.strokeStyle = "#241508";
         ctx.lineWidth = 2;
         ctx.stroke();
+
+        // Central sliding brass handle grip diamond
+        ctx.fillStyle = isSafe ? "#63e6d3" : "#f8dc93";
+        ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-5, -5, 10, 10);
+        ctx.strokeStyle = "#241508";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-5, -5, 10, 10);
 
         ctx.restore();
       }

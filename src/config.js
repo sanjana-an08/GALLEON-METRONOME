@@ -42,6 +42,19 @@
       GOOD_WINDOW: 0.215,
     },
 
+    // Slidable pendulum weight rigging tuning
+    PENDULUM: {
+      MIN_RATIO: 0.42,
+      MAX_RATIO: 1.0,
+      KEY_SLIDE_SPEED: 0.78, // ratio units per second while holding Q/E
+      WHEEL_STEP: 0.085,
+      SPRING_SPEED: 14, // smooth damped glide toward targetRatio
+      CLEARANCE_RATIO: 0.74, // threshold where bob lifts safely above diver head
+      GRAB_RADIUS: 42, // forgiving pointer hit radius on weight
+      ROD_GRAB_DIST: 24, // hit distance along pendulum rod track
+      FOCUS_MAX_DIST: 560, // distance for keyboard Q/E auto-targeting
+    },
+
     COLORS: {
       brass: "#e0b45c",
       brassBright: "#f8dc93",

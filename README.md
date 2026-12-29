@@ -6,14 +6,16 @@ A 2D HTML5 Canvas rhythm-platformer set inside a drowned 17th-century Spanish ga
 Open `index.html` directly in any modern browser (classic ordered scripts are used so it works over both `file://` and local HTTP servers with zero build step).
 
 ## Controls
-| Action | Keys |
-| :--- | :--- |
-| Move Left / Right | `A` / `D` or `←` / `→` |
-| Jump (coyote time, jump buffer, variable height) | `W`, `↑`, or `Space` |
-| Beat Dash (sync with the tick for **PERFECT** boost & invulnerability!) | `Shift`, `J`, or `K` |
-| Pause / Resume | `P` or `Esc` |
-| Restart Current Deck | `R` |
-| Toggle Audio | `M` |
+| Action | Keyboard | Mouse |
+| :--- | :--- | :--- |
+| Move Left / Right | `A` / `D` or `←` / `→` | — |
+| Jump (coyote time, jump buffer, variable height) | `W`, `↑`, or `Space` | — |
+| Beat Dash (sync with tick for **PERFECT** boost & invulnerability!) | `Shift`, `J`, or `K` | **Right-Click** (aims toward cursor side) |
+| Slide Pendulum Weight Up / Down along rigging | Hold `Q` (Up) / `E` (Down) | **Left-Drag** weight/track or **Scroll Wheel** |
+| Switch Focused Pendulum Rigging | `Tab` | Hover or click target rigging |
+| Toggle Audio Mute | `M` | Click top-right HUD audio panel |
+| Pause / Resume | `P` or `Esc` | — |
+| Restart Current Deck | `R` | — |
 
 ## Two-Level Progression
 1. **Deck I — The Flooded Gun Deck (`84 BPM`)**: Introduces beat-phasing oak planks (odd beats `1·3` vs even beats `2·4`), telegraphing steam vents, a swinging anchor pendulum, and a mid-ship Checkpoint Bell. Collect **3 Chronometer Relics** to open the Extraction Hatch.

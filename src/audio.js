@@ -281,6 +281,31 @@
       osc.stop(now + 0.32);
     }
 
+    // Crisp brass ratchet detent click while sliding pendulum weights
+    playRatchet(ratio) {
+      if (!this.ctx || !this.master || this.muted) return;
+      const now = this.ctx.currentTime;
+      const freq = 340 + (1 - ratio) * 420; // higher pitch as weight lifts up
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.62, now + 0.045);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.055);
+    }
+
+    playTunedChime() {
+      if (!this.ctx || !this.master || this.muted) return;
+      this.playBellTone(698.46, 0.34, 0.14);
+      setTimeout(() => this.playBellTone(1046.5, 0.42, 0.12), 55);
+    }
+
     playLevelComplete() {
       if (!this.ctx || !this.master || this.muted) return;
       const fanfare = [392.0, 523.25, 659.25, 783.99, 1046.5];
