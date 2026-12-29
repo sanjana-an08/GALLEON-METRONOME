@@ -297,7 +297,7 @@
       ];
 
       const bulkheads = [
-        // Closed on beats 1,2 (0,1), open/retracted on beats 3,4 (2,3)
+        // Closed briefly on beat 1 only (open beats 2,3,4 — smooth & forgiving!)
         {
           x: 555,
           closedY: 405,
@@ -305,11 +305,11 @@
           y: 405,
           w: 46,
           h: 155,
-          closedBeats: [0, 1],
-          isClosed: true,
-          openRatio: 0,
+          closedBeats: [0],
+          isClosed: false,
+          openRatio: 1,
         },
-        // Open on beats 1,2 (0,1), closed on beats 3,4 (2,3)
+        // Closed briefly on beat 3 only (open beats 1,2,4!)
         {
           x: 2580,
           closedY: 270,
@@ -317,7 +317,7 @@
           y: 120,
           w: 46,
           h: 155,
-          closedBeats: [2, 3],
+          closedBeats: [2],
           isClosed: false,
           openRatio: 1,
         },
@@ -337,11 +337,11 @@
         },
       ];
 
-      // Interactive rotating hazard saw-gears (high speed! Spin reverses with conveyor reversals!)
+      // Interactive rotating hazard saw-gears (moderate, readable speed)
       const hazardGears = [
-        { id: "hg_l2_1", cx: 1365, cy: 522, r: 26, teeth: 10, angle: 0, spinDir: 1, spinSpeed: 3.4 },
-        { id: "hg_l2_2", cx: 1510, cy: 482, r: 25, teeth: 10, angle: 0, spinDir: -1, spinSpeed: 3.8 },
-        { id: "hg_l2_3", cx: 2742, cy: 405, r: 25, teeth: 10, angle: 0, spinDir: 1, spinSpeed: 4.0 },
+        { id: "hg_l2_1", cx: 1365, cy: 522, r: 24, teeth: 10, angle: 0, spinDir: 1, spinSpeed: 1.9 },
+        { id: "hg_l2_2", cx: 1510, cy: 482, r: 23, teeth: 10, angle: 0, spinDir: -1, spinSpeed: 2.1 },
+        { id: "hg_l2_3", cx: 2742, cy: 405, r: 23, teeth: 10, angle: 0, spinDir: 1, spinSpeed: 2.2 },
       ];
 
       // Narrow interaction zones (precision calibration booths for Lanes A & B)
@@ -353,7 +353,7 @@
       const obstacles = [
         // Stationary intro ballast on starting foyer
         { id: "ob_l2_1", x: 255, y: 548, w: 46, h: 32, kind: "cannonBallast", label: "BALLAST" },
-        // Moving Cannon Ballast Carts — faster patrols with beat-driven speed surges!
+        // Moving Cannon Ballast Carts — calmer, predictable patrols with mild beat surge
         {
           id: "mb_l2_1",
           x: 440,
@@ -362,8 +362,8 @@
           h: 34,
           minX: 422,
           maxX: 618,
-          speed: 148,
-          surgeAmp: 0.35,
+          speed: 92,
+          surgeAmp: 0.15,
           dir: 1,
           wheelAngle: 0,
           kind: "movingBallast",
@@ -377,8 +377,8 @@
           h: 34,
           minX: 1550,
           maxX: 1938,
-          speed: 178,
-          surgeAmp: 0.45,
+          speed: 105,
+          surgeAmp: 0.18,
           dir: 1,
           wheelAngle: 0,
           kind: "movingBallast",
@@ -392,14 +392,14 @@
           h: 34,
           minX: 2505,
           maxX: 2595,
-          speed: 138,
-          surgeAmp: 0.42,
+          speed: 84,
+          surgeAmp: 0.15,
           dir: -1,
           wheelAngle: 0,
           kind: "movingBallast",
           label: "BALLAST",
         },
-        // 4th rolling ballast guarding Target Platform B & Grand Chronometer Altar!
+        // 4th rolling ballast guarding Target Platform B & Grand Chronometer Altar
         {
           id: "mb_l2_4",
           x: 3425,
@@ -408,8 +408,8 @@
           h: 34,
           minX: 3395,
           maxX: 3585,
-          speed: 142,
-          surgeAmp: 0.38,
+          speed: 86,
+          surgeAmp: 0.15,
           dir: 1,
           wheelAngle: 0,
           kind: "movingBallast",
@@ -428,7 +428,7 @@
       ];
 
       const pendulums = [
-        // Twin Rig 1 — starts TOO SLOW (76 BPM), slide UP to 112 BPM!
+        // Twin Rig 1 — starts gently slow (~88 BPM), slide UP to 112 BPM!
         {
           id: "l2_p1",
           pivotX: 1680,
@@ -441,21 +441,21 @@
           bpmMax: 148,
           targetBpm: 112,
           targetBpmRatio: GM.utils.bpmToBallastRatio(112, 68, 148),
-          weightRatio: 0.94,
-          targetRatio: 0.94,
-          currentBpm: 76,
+          weightRatio: GM.utils.bpmToBallastRatio(88, 68, 148),
+          targetRatio: GM.utils.bpmToBallastRatio(88, 68, 148),
+          currentBpm: 88,
           phaseAccum: 0,
           angle: 0,
           bobX: 1680,
           bobY: 458,
-          lastRatchetNotch: 9,
+          lastRatchetNotch: 8,
           isSynced: false,
           syncAwarded: false,
           isHovered: false,
           isDragging: false,
           isFocused: false,
         },
-        // Twin Rig 2 — starts TOO FAST (145 BPM), slide DOWN to 112 BPM!
+        // Twin Rig 2 — starts gently fast (~132 BPM), slide DOWN to 112 BPM!
         {
           id: "l2_p2",
           pivotX: 1855,
@@ -468,21 +468,21 @@
           bpmMax: 148,
           targetBpm: 112,
           targetBpmRatio: GM.utils.bpmToBallastRatio(112, 68, 148),
-          weightRatio: 0.44,
-          targetRatio: 0.44,
-          currentBpm: 145,
+          weightRatio: GM.utils.bpmToBallastRatio(132, 68, 148),
+          targetRatio: GM.utils.bpmToBallastRatio(132, 68, 148),
+          currentBpm: 132,
           phaseAccum: 0,
           angle: 0,
           bobX: 1855,
           bobY: 318,
-          lastRatchetNotch: 4,
+          lastRatchetNotch: 5,
           isSynced: false,
           syncAwarded: false,
           isHovered: false,
           isDragging: false,
           isFocused: false,
         },
-        // Finale Rig 3 — starts TOO SLOW (79 BPM), slide UP to 112 BPM!
+        // Finale Rig 3 — starts gently slow (~90 BPM), slide UP to 112 BPM!
         {
           id: "l2_p3",
           pivotX: 3055,
@@ -495,14 +495,14 @@
           bpmMax: 148,
           targetBpm: 112,
           targetBpmRatio: GM.utils.bpmToBallastRatio(112, 68, 148),
-          weightRatio: 0.92,
-          targetRatio: 0.92,
-          currentBpm: 79,
+          weightRatio: GM.utils.bpmToBallastRatio(90, 68, 148),
+          targetRatio: GM.utils.bpmToBallastRatio(90, 68, 148),
+          currentBpm: 90,
           phaseAccum: 0,
           angle: 0,
           bobX: 3055,
           bobY: 369,
-          lastRatchetNotch: 9,
+          lastRatchetNotch: 8,
           isSynced: false,
           syncAwarded: false,
           isHovered: false,
@@ -559,6 +559,7 @@
 
       const checkpoints = [
         { x: 1960, y: 520, activated: false, ringPulse: 0 },
+        { x: 2642, y: 425, activated: false, ringPulse: 0 },
       ];
 
       const props = [
@@ -644,16 +645,18 @@
         subtitle: "112 BPM · Dynamic tempos — re-tune weights as the engine shifts!",
         bpm: 112,
         dynamicTempo: true,
+        maxLives: 5,
+        bpmTolerance: 9,
         tempoSchedule: [
           { bpm: 112, label: "ENGINE STEADY" },
-          { bpm: 96, label: "PRESSURE DROP" },
-          { bpm: 128, label: "OVERDRIVE" },
+          { bpm: 100, label: "PRESSURE DROP" },
+          { bpm: 120, label: "OVERDRIVE" },
           { bpm: 104, label: "COUNTER-TIDE" },
         ],
-        tempoShiftInterval: 14,
-        tempoWarnSeconds: 4.0,
-        targetSyncWindow: 22.0,
-        mechSpeedMult: 1.25,
+        tempoShiftInterval: 26,
+        tempoWarnSeconds: 4.5,
+        targetSyncWindow: 40.0,
+        mechSpeedMult: 0.92,
         worldWidth: 3660,
         worldHeight: 800,
         waterLineY: 742,

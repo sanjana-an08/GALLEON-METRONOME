@@ -2845,25 +2845,27 @@
       ctx.fillStyle = "#9db6c2";
       ctx.fillText("ATTEMPTS", 30, 70);
 
-      for (let i = 0; i < GM.CONFIG.PLAYER.MAX_LIVES; i++) {
-        const hx = 104 + i * 24;
+      const maxLives = level.maxLives || GM.CONFIG.PLAYER.MAX_LIVES;
+      const heartStep = maxLives > 3 ? 18 : 24;
+      for (let i = 0; i < maxLives; i++) {
+        const hx = 98 + i * heartStep;
         const hy = 66;
         const filled = i < game.lives;
         ctx.fillStyle = filled ? "#f26a5b" : "rgba(255,255,255,0.12)";
         ctx.strokeStyle = filled ? "#ffd7cc" : "rgba(255,255,255,0.22)";
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(hx - 4, hy - 2.5, 5.2, Math.PI, 0);
-        ctx.arc(hx + 4, hy - 2.5, 5.2, Math.PI, 0);
-        ctx.lineTo(hx, hy + 8.5);
+        ctx.arc(hx - 3.6, hy - 2.3, 4.6, Math.PI, 0);
+        ctx.arc(hx + 3.6, hy - 2.3, 4.6, Math.PI, 0);
+        ctx.lineTo(hx, hy + 7.5);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
       }
 
-      ctx.font = "700 11px 'Trebuchet MS', sans-serif";
+      ctx.font = "700 10.5px 'Trebuchet MS', sans-serif";
       ctx.fillStyle = game.lives <= 1 ? "#f26a5b" : "#f8dc93";
-      ctx.fillText(`${game.lives} / ${GM.CONFIG.PLAYER.MAX_LIVES}`, 176, 70);
+      ctx.fillText(`${game.lives} / ${maxLives}`, 98 + maxLives * heartStep + 4, 70);
 
       // Deck distance progress pill on bottom-right edge of left wing
       const prog = GM.utils.clamp(game.player.getCenterX() / level.goal.x, 0, 1);

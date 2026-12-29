@@ -25,7 +25,7 @@
     document.getElementById(`${prefix}-time`).textContent = GM.utils.formatTime(game.elapsedTime);
     document.getElementById(`${prefix}-sync`).textContent = syncPct;
     document.getElementById(`${prefix}-activations`).textContent = String(game.deckActivations);
-    document.getElementById(`${prefix}-attempts`).textContent = `${game.lives} / ${GM.CONFIG.PLAYER.MAX_LIVES}`;
+    document.getElementById(`${prefix}-attempts`).textContent = `${game.lives} / ${game.level.maxLives || GM.CONFIG.PLAYER.MAX_LIVES}`;
   }
 
   const ui = {

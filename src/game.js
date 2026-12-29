@@ -137,7 +137,7 @@
       this.player.reset(this.activeSpawn.x, this.activeSpawn.y);
       this.draggingPendulum = null;
       this.focusedPendulumId = null;
-      this.lives = GM.CONFIG.PLAYER.MAX_LIVES;
+      this.lives = this.level.maxLives || GM.CONFIG.PLAYER.MAX_LIVES;
       this.deckScore = 0;
       this.deckPerfectSyncs = 0;
       this.combo = 1;
@@ -301,7 +301,7 @@
           p.targetBpmRatio = GM.utils.bpmToBallastRatio(entry.bpm, p.bpmMin, p.bpmMax);
           p.nextTargetBpmRatio = null;
           // If weight is now outside the new tolerance, gracefully release sync for re-tuning
-          if (Math.abs(p.currentBpm - p.targetBpm) > GM.CONFIG.PENDULUM.BPM_TOLERANCE) {
+          if (Math.abs(p.currentBpm - p.targetBpm) > (this.level.bpmTolerance || GM.CONFIG.PENDULUM.BPM_TOLERANCE)) {
             p.isSynced = false;
             p.syncHold = 0;
           }
@@ -615,15 +615,16 @@
         const diffBpm = Math.abs(p.currentBpm - p.targetBpm);
         const wasSynced = p.isSynced;
 
-        // Calm hold-to-sync stability window with hysteresis (faster lock when standing in Narrow Zone!)
+        // Calm hold-to-sync stability window with hysteresis (supports per-level bpmTolerance!)
         const inZoneForRig = (this.level.narrowZones || []).some(
           (nz) => nz.rigId === p.id && nz.active
         );
+        const tol = this.level.bpmTolerance || PC.BPM_TOLERANCE;
         const holdRate = inZoneForRig ? 1.85 : 1.0;
         p.syncHold = p.syncHold || 0;
         const withinLock = wasSynced
-          ? diffBpm <= PC.RELEASE_HYSTERESIS
-          : diffBpm <= PC.BPM_TOLERANCE;
+          ? diffBpm <= Math.max(PC.RELEASE_HYSTERESIS, tol + 3)
+          : diffBpm <= tol;
 
         if (withinLock) {
           p.syncHold = Math.min(PC.SYNC_HOLD_SECONDS, p.syncHold + dt * holdRate);
