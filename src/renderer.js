@@ -169,6 +169,30 @@
         this._drawIntroBanner(ctx, level, game.introBannerTimer);
       }
 
+      // Reactive HUD feedback flashes (hurt crimson & sync seafoam edge pulses)
+      if (game.hurtVignette > 0.01) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(242, 92, 76, ${game.hurtVignette * 0.55})`;
+        ctx.lineWidth = 26;
+        ctx.strokeRect(0, 0, this.W, this.H);
+        ctx.restore();
+      }
+      if (game.syncVignette > 0.01) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(99, 230, 211, ${game.syncVignette * 0.45})`;
+        ctx.lineWidth = 20;
+        ctx.strokeRect(0, 0, this.W, this.H);
+        ctx.restore();
+      }
+
+      // Smooth fade-in transition curtain between levels & restarts
+      if (game.transitionAlpha > 0.01) {
+        ctx.save();
+        ctx.fillStyle = `rgba(4, 14, 22, ${GM.utils.clamp(game.transitionAlpha, 0, 1)})`;
+        ctx.fillRect(0, 0, this.W, this.H);
+        ctx.restore();
+      }
+
       ctx.restore();
     }
 

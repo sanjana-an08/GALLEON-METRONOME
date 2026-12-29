@@ -99,6 +99,20 @@
 
   window.addEventListener("resize", () => game.renderer.resize());
 
+  // Instant Enter / Space quick-action shortcuts on Start, Win & Lose screens
+  window.addEventListener("keydown", (e) => {
+    if (e.code !== "Enter") return;
+    if (game.state === GM.CONFIG.STATES.TITLE) {
+      game.startNewGame(0);
+    } else if (game.state === GM.CONFIG.STATES.LEVEL_COMPLETE) {
+      game.nextLevel();
+    } else if (game.state === GM.CONFIG.STATES.GAME_OVER) {
+      game.restartCurrentLevel();
+    } else if (game.state === GM.CONFIG.STATES.VICTORY) {
+      game.startNewGame(0);
+    }
+  });
+
   // Expose handle cleanly for optional debugging
   window.GALLEON_METRONOME = game;
 

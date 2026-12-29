@@ -51,6 +51,9 @@
       this._ambientBubbleTimer = 2.0;
       this._lastCountdownPingSec = -1;
       this._tempoWarnPlayed = false;
+      this.transitionAlpha = 0; // smooth fade-in curtain after level load / switch
+      this.hurtVignette = 0;
+      this.syncVignette = 0;
       this.bestScore = this._loadBestScore();
       this.introBannerTimer = 0;
 
@@ -103,6 +106,9 @@
         const clampedDt = Math.min(rawDt, GM.CONFIG.MAX_FRAME_DT);
 
         this._tick(clampedDt);
+        this.transitionAlpha = Math.max(0, this.transitionAlpha - clampedDt * 2.2);
+        this.hurtVignette = Math.max(0, this.hurtVignette - clampedDt * 2.8);
+        this.syncVignette = Math.max(0, this.syncVignette - clampedDt * 2.0);
         this.renderer.render(this);
         this.input.endFrame();
 
@@ -171,6 +177,11 @@
       this.particles.initAmbientBubbles(this.level.worldWidth, this.level.worldHeight);
       this.camera.reset(this.activeSpawn.x, this.activeSpawn.y, this.level.worldWidth, this.level.worldHeight);
       this.introBannerTimer = 2.8;
+      this.victoryAnimTimer = 0;
+      this._lastCountdownPingSec = -1;
+      this.transitionAlpha = 0.92; // smooth abyssal fade-in transition
+      this.hurtVignette = 0;
+      this.syncVignette = 0;
       this._updateBeatMechanisms(0);
 
       this.state = GM.CONFIG.STATES.PLAYING;
@@ -426,6 +437,12 @@
       }
 
       if (this.input.wasRestartPressed()) {
+        // Shift+R triggers instant zero-modal deck restart!
+        if (this.input.isDown(["ShiftLeft", "ShiftRight"]) &&
+          (this.state === GM.CONFIG.STATES.PLAYING || this.state === GM.CONFIG.STATES.PAUSED || this.state === GM.CONFIG.STATES.RESTART)) {
+          this.restartCurrentLevel();
+          return;
+        }
         if (this.state === GM.CONFIG.STATES.PLAYING || this.state === GM.CONFIG.STATES.PAUSED) {
           this.openRestartScreen();
           return;
@@ -661,6 +678,7 @@
         // Gentle calm celebration when rig settles into stable sync
         if (this.state === GM.CONFIG.STATES.PLAYING && p.isSynced && !wasSynced) {
           this._registerActivation();
+          this.syncVignette = 0.65;
           this.audio.playTunedChime();
           this.particles.spawnRing(p.bobX, p.bobY, "#63e6d3", 76);
           if (!p.syncAwarded) {
@@ -1608,6 +1626,7 @@
       this.lives = Math.max(0, this.lives - 1);
       this.combo = 1;
       this.audio.playHurt();
+      this.hurtVignette = 0.85;
       this.camera.shake(10);
       this.particles.spawnBurst(p.getCenterX(), p.getCenterY(), 18, {
         color: "#f26a5b",
