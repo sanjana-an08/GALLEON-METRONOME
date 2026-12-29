@@ -302,7 +302,7 @@
       this.metronome.update(dt);
       this._updateBeatMechanisms(dt);
       this._updatePlayer(dt);
-      this._checkCollectiblesAndGoal();
+      this._checkCollectiblesAndGoal(dt);
       this._checkHazards();
       this.particles.update(dt, this.level.worldHeight);
       this.camera.update(dt, this.player, this.level.worldWidth, this.level.worldHeight);
@@ -1018,7 +1018,7 @@
     // =========================================================================
     // COLLECTIBLES, CHECKPOINTS, HAZARDS, & GOAL
     // =========================================================================
-    _checkCollectiblesAndGoal() {
+    _checkCollectiblesAndGoal(dt = 0) {
       const p = this.player;
       const cx = p.getCenterX();
       const cy = p.getCenterY();
@@ -1076,15 +1076,50 @@
         }
       }
 
-      // Goal Extraction Bell Hatch (requires ALL 3 Relics AND ALL Ballast Rigs synced!)
+      // Goal Extraction Bell Hatch / Target Platform Activation Plate
       const g = this.level.goal;
-      if (
+      const reqsMet =
         this.relicsCollected >= this.level.relics.length &&
-        this.rigsSynced >= this.level.pendulums.length &&
-        Math.abs(cx - g.x) < 44 &&
+        this.rigsSynced >= this.level.pendulums.length;
+      const onGoalZone =
+        Math.abs(cx - g.x) < 46 &&
         p.y + p.h >= g.y - 110 &&
-        p.y <= g.y + 10
-      ) {
+        p.y <= g.y + 12;
+
+      if (g.requireActivation) {
+        if (onGoalZone) {
+          if (reqsMet && !g.activated) {
+            const instant = this.input.isDown(["KeyF", "Enter"]);
+            const stepDt = dt > 0 ? dt : 0.016;
+            g.activationProgress = instant
+              ? 1
+              : GM.utils.clamp((g.activationProgress || 0) + stepDt / 0.45, 0, 1);
+
+            if (g.activationProgress >= 1) {
+              g.activated = true;
+              this._registerActivation();
+              this._addScore(300);
+              this.particles.spawnRing(g.x, g.y - 18, "#63e6d3", 120);
+              this.particles.spawnBurst(g.x, g.y - 14, 24, {
+                color: "#f8dc93",
+                minSpeed: 80,
+                maxSpeed: 260,
+                upwardBias: 110,
+                life: 0.75,
+              });
+              this.particles.spawnCallout(g.x, g.y - 130, "TARGET ACTIVATED! +300", "#63e6d3", 1.22);
+              this._completeLevel();
+            }
+          } else if (!reqsMet && !g.warnShown) {
+            g.warnShown = true;
+            this.particles.spawnCallout(g.x, g.y - 122, `SYNC TO ${this.level.bpm} BPM FIRST!`, "#f5c25b", 1.05);
+          }
+        } else {
+          // Smoothly unwind if player steps off before finishing activation
+          g.activationProgress = Math.max(0, (g.activationProgress || 0) - (dt > 0 ? dt : 0.016) * 2.2);
+          if (Math.abs(cx - g.x) > 90) g.warnShown = false;
+        }
+      } else if (reqsMet && onGoalZone) {
         this._completeLevel();
       }
     }

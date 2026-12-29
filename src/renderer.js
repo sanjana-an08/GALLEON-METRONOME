@@ -92,7 +92,7 @@
       this._drawWorldHints(ctx, level, metro);
       this._drawBackProps(ctx, level, metro);
       this._drawRiggingLinks(ctx, level, metro);
-      this._drawGoalHatch(ctx, level, metro, game.relicsCollected, game.rigsSynced);
+      this._drawGoalHatch(ctx, level, metro, game.relicsCollected, game.rigsSynced, game.getSyncProgress());
       this._drawCheckpoints(ctx, level, metro);
       this._drawBulkheads(ctx, level, metro);
       this._drawPlatforms(ctx, level, metro);
@@ -1824,7 +1824,7 @@
       }
     }
 
-    _drawGoalHatch(ctx, level, metro, relicsCollected, rigsSynced) {
+    _drawGoalHatch(ctx, level, metro, relicsCollected, rigsSynced, syncProgress = 0) {
       const g = level.goal;
       const totalRelics = level.relics.length;
       const totalRigs = level.pendulums.length;
@@ -1973,18 +1973,74 @@
       ctx.stroke();
       ctx.restore();
 
+      // Stepped brass target activation plate when level requires explicit activation
+      if (g.requireActivation) {
+        const actProg = GM.utils.clamp(g.activationProgress || 0, 0, 1);
+        const plateColor = isOpen ? "#63e6d3" : "#d9a24b";
+        ctx.fillStyle = isOpen ? "rgba(99, 230, 211, 0.25)" : "rgba(245, 194, 91, 0.14)";
+        this._roundRect(ctx, gx - 50, gy - 12, 100, 12, 4);
+        ctx.fill();
+        if (actProg > 0.01) {
+          ctx.fillStyle = "#63e6d3";
+          this._roundRect(ctx, gx - 48, gy - 10, 96 * actProg, 8, 3);
+          ctx.fill();
+        }
+        ctx.strokeStyle = plateColor;
+        ctx.lineWidth = 2;
+        this._roundRect(ctx, gx - 50, gy - 12, 100, 12, 4);
+        ctx.stroke();
+
+        // Compact semicircular diegetic Synchronization Meter mounted above the Target Platform
+        const meterY = gy - 152;
+        const pct = Math.round(GM.utils.clamp(syncProgress, 0, 1) * 100);
+        ctx.save();
+        ctx.fillStyle = "rgba(5, 18, 28, 0.88)";
+        ctx.strokeStyle = isOpen ? "#63e6d3" : "#c99a45";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(gx, meterY, 34, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Colored sweep arc showing live synchronization %
+        const endA = Math.PI + Math.PI * GM.utils.clamp(syncProgress, 0, 1);
+        ctx.strokeStyle = isOpen ? "#63e6d3" : syncProgress > 0.6 ? "#f8dc93" : "#f5a642";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(gx, meterY, 26, Math.PI, endA);
+        ctx.stroke();
+
+        // Dial needle
+        ctx.strokeStyle = "#fff5d6";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(gx, meterY);
+        ctx.lineTo(gx + Math.cos(endA) * 24, meterY + Math.sin(endA) * 24);
+        ctx.stroke();
+        ctx.fillStyle = "#f0c869";
+        ctx.beginPath();
+        ctx.arc(gx, meterY, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = "700 10px 'Trebuchet MS', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = isOpen ? "#63e6d3" : "#f8dc93";
+        ctx.fillText(`SYNC ${pct}%`, gx, meterY + 13);
+        ctx.restore();
+      }
+
       ctx.font = "700 11px 'Trebuchet MS', sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = isOpen ? (isAltar ? "#ffe29c" : "#63e6d3") : "#d8bd80";
       const lockMsg =
         relicsCollected < totalRelics
           ? `${relicsCollected}/${totalRelics} RELICS`
-          : `SYNC RIGS ${rigsSynced}/${totalRigs}`;
-      ctx.fillText(
-        isOpen ? (level.index === 0 ? "ENTER → DECK II" : "RING TO CLEAR!") : lockMsg,
-        gx,
-        gy - 134
-      );
+          : `LOCKED · SYNC ${rigsSynced}/${totalRigs}`;
+      const openMsg = g.requireActivation
+        ? (g.activationProgress > 0.05 ? `ACTIVATING ${Math.round(g.activationProgress * 100)}%` : "STEP / [F] TO ACTIVATE")
+        : (level.index === 0 ? "ENTER → DECK II" : "RING TO CLEAR!");
+      ctx.fillText(isOpen ? openMsg : lockMsg, gx, gy - 126);
       ctx.restore();
     }
 
@@ -2310,7 +2366,7 @@
       ctx.textAlign = "left";
       ctx.font = "700 10px 'Trebuchet MS', sans-serif";
       ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#f5c25b";
-      ctx.fillText(`SYNCHRONIZATION PROGRESS · TARGET ${level.bpm} BPM`, 374, 31);
+      ctx.fillText(`SYNCHRONIZATION METER · TARGET ${level.bpm} BPM`, 374, 31);
 
       ctx.textAlign = "right";
       ctx.font = "700 13px Georgia, serif";
@@ -2360,14 +2416,14 @@
       ctx.textAlign = "center";
       ctx.font = "700 10px 'Trebuchet MS', sans-serif";
       if (level.relics.length === 0) {
+        const g = level.goal;
         ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#f8dc93";
-        ctx.fillText("OBJECTIVE", 840, 31);
-        ctx.font = "700 11px 'Trebuchet MS', sans-serif";
-        ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#d9e9f0";
-        ctx.fillText(allRigsSynced ? "REACH BELL →" : "SYNC PENDULUM", 840, 52);
+        ctx.fillText("VICTORY GOAL", 840, 29);
         ctx.font = "700 9.5px 'Trebuchet MS', sans-serif";
-        ctx.fillStyle = "#9db6c2";
-        ctx.fillText("BEGINNER DECK", 840, 68);
+        ctx.fillStyle = allRigsSynced ? "#63e6d3" : "#d9e9f0";
+        ctx.fillText(allRigsSynced ? "✓ 1. SYNC 84 BPM" : "○ 1. SYNC 84 BPM", 840, 48);
+        ctx.fillStyle = g.activated ? "#63e6d3" : allRigsSynced ? "#ffe29c" : "#9db6c2";
+        ctx.fillText(g.activated ? "✓ 2. ACTIVATED!" : "○ 2. ACTIVATE TARGET", 840, 66);
       } else {
         ctx.fillStyle = "#f8dc93";
         ctx.fillText(`RELICS ${game.relicsCollected}/${level.relics.length}`, 840, 31);

@@ -13,6 +13,7 @@ Open `index.html` directly in any modern browser (classic ordered scripts are us
 | Beat Dash (sync with tick for **PERFECT** boost & invulnerability!) | `Shift`, `J`, or `K` | **Right-Click** (aims toward cursor side) |
 | Slide Pendulum Weight Up / Down along rigging | Hold `Q` (Up) / `E` (Down) | **Left-Drag** weight/track or **Scroll Wheel** |
 | Switch Focused Pendulum Rigging | `Tab` | Hover or click target rigging |
+| Activate Target Platform (Level 1 Victory) | Stand on plate or press `F` / `Enter` | — |
 | Toggle Audio Mute | `M` | Click top-right HUD audio panel |
 | Pause / Resume | `P` or `Esc` | — |
 | Restart Current Deck | `R` | — |
